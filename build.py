@@ -20,6 +20,72 @@ def part(html, start, end):
     return html[a:b]
 
 
+DIGESTS = {
+    "points": "f2853d5e36abdc267699311a01244da441699759291a4aec0fb8e9008c08542a",
+    "middle": "76a26adad4564ad535eac091ce2e51ff445c4d0bba6e972e01ad158845da7cb9",
+    "early": "a640337a5d537e1b511f7153f7849a0d4286be80689e49e0247c25cf9420a03e"
+}
+
+# Restore exactly the original little-endian annual blocks for verification and reuse.
+def stream(html, key):
+    s = part(html, '<script id="'+key+'" type="text/plain">', '</script>')
+    return iter(base64.b64decode(s.strip(), validate=True))
+
+
+def uint(it):
+    value = 0
+    for shift in range(0, 29, 7):
+        v = next(it)
+        value += (v & 127) << shift
+        if v < 128:
+            return value
+    raise ValueError("Bad integer")
+
+
+def signed(it):
+    x = uint(it)
+    return (x >> 1) ^ -(x & 1)
+
+
+def positions(html):
+    lat = lon = 0
+    it = stream(html, "locations")
+    coords = []
+    for borough in it:
+        lat += signed(it)
+        lon += signed(it)
+        coords.append((lat, lon, borough))
+    return coords
+
+
+def restore(html, key, coords):
+    it = stream(html, key)
+    raw = bytearray()
+    for lat, lon, borough in coords:
+        n = uint(it)
+        if n == 0:
+            continue
+        raw.extend(struct.pack("<iiBH", lat, lon, borough, n))
+        offset = len(raw)
+        code = 0
+        while len(raw) < offset + n:
+            tok = next(it)
+            if tok < 168:
+                code += tok
+                if code >= 168:
+                    raise ValueError("Invalid month/category code")
+                raw.append(code)
+            else:
+                count = tok - 166
+                if len(raw) == offset or len(raw) + count > offset + n:
+                    raise ValueError("Invalid repeat count")
+                raw.extend([code] * count)
+    if next(it, None) is not None or hashlib.sha256(raw).hexdigest() != DIGESTS[key]:
+        raise ValueError("Annual data integrity check failed")
+    return bytes(raw)
+
+
+
 def verify_data(html):
     data = json.loads(part(html, '<script id="meta" type="application/json">', '</script>'))
     if set(data) != {"bor","tube","cats","months","names","n","history","denom","outer","metFull","wards","parks","pois","search"}:
@@ -38,9 +104,9 @@ def verify_data(html):
             raise ValueError("Check location fields")
     table = [[0] * 14 for _ in range(36)]
     blobs = {}
+    coords = positions(html)
     for key, offset in BLOCKS.items():
-        payload = part(html, '<script id="'+key+'" type="text/plain">', '</script>')
-        raw = base64.b64decode(payload.strip(), validate=True)
+        raw = restore(html, key, coords)
         blobs[key] = raw
         pos = 0
         while pos < len(raw):

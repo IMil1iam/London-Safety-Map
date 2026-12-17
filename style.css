@@ -3958,3 +3958,113 @@ button.brand:hover {
     height: 49px
   }
 }
+
+/* Nearby records */
+#content .scopeCaption {
+  margin: 7px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #476273;
+}
+#content .radiuslabel {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  align-items: baseline;
+  line-height: 1.4;
+  flex-wrap: wrap
+}
+#content .radiuslabel small,
+#content .metrics .included {
+  font-weight: 450;
+  font-size: 11px;
+  margin-left: 6px;
+  color: #546d79
+}
+#content .sharedCount {
+  font-size: 11.5px;
+  font-weight: 560;
+  color: #694788;
+}
+#content .pairresult .scopeCaption {
+  margin: 0;
+  font-size: 11.5px
+}
+#content .metrics { margin-top: 6px }
+#mapNotice {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 3;
+  width: max-content;
+  max-width: calc(100% - 86px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid #cbdcd9;
+  border-radius: 12px;
+  box-shadow: 0 2px 14px #102c431a;
+  background: #fff;
+  color: #213e4a;
+  padding: 6px 7px 6px 12px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+#mapNotice[hidden] { display: none }
+#mapRetry {
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 4px 11px;
+  border-radius: 8px;
+  color: white;
+  background: #056964;
+  border: 0;
+  font-weight: 600;
+}
+@media(max-width:760px) {
+  aside.readingPair:not(.tall):not(.collapsed) { height: min(62%, 466px) }
+  #content .pairresult .barpair { padding-block: 3px }
+  #content .pairresult .barpairs { margin-bottom: 2px }
+  #content .scopeCaption { font-size: 11.5px }
+}
+@media(max-width:760px) and (max-height:735px) {
+  aside.readingPair:not(.tall):not(.collapsed) { height: 65% }
+  #content .pairresult .comparebar { min-height:20px }
+}
+@media(max-width:360px) {
+  #content .radiuslabel small { font-size:10px; margin-left:4px }
+  #content .sharedCount { font-size:10.5px }
+  #content .metrics .included { display:block; margin-left:0 }
+  #content .metrics { align-items:end }
+}
+@media(max-width:760px) {
+  aside.readingPlace:not(.tall):not(.collapsed) { height:min(63%,465px) }
+  #content .detailtitle p { line-height:1.35 }
+  #content .around { padding-top:7px; padding-bottom:6px }
+  #content .around .scopeCaption { margin-top:6px }
+  #content .detailtitle h2 { line-height:1.2; margin-block:2px 3px }
+  #map.shallow .mapbutton { top:8px; left:8px; right:auto }
+  #map.shallow:has(#mapNotice:not([hidden])) .mapbutton { top:75px }
+  #map.shallow .scale { display:none }
+  #map.shallow .ctrl button { width:34px; min-height:32px; height:32px }
+  #map.tiny .ctrl { flex-direction:row }
+  #map.tiny .ctrl button { border-bottom:0 }
+  #map.tiny .legend, #map.tiny .mapbutton { display:none }
+  #map.tiny #mapNotice { max-width:calc(100% - 96px); top:auto; bottom:24px; left:6px; font-size:11px; padding:3px 5px }
+}
+@media(max-width:760px) and (max-height:735px) {
+  aside.readingPlace:not(.tall):not(.collapsed) { height:65% }
+  #content .detailtitle h2 { font-size:17px }
+  #content .detailtitle p { font-size:12px }
+  #content .around .metrics { padding:5px 10px }
+  #content .metrics .included { display:inline; margin-left:4px }
+  #content .metrics small { font-size:11px }
+  #content .detailtitle { padding-bottom:6px }
+}
+@media(max-width:760px) {
+  #map.shallow:not(.tiny) .ctrl button { height:30px; min-height:30px }
+  #map.shallow:not(.tiny) .legend { max-width:52%; width:auto }
+  #map.shallow:not(.tiny) .legend .muted { display:none }
+  #map.shallow:not(.tiny) .legend .ramp { min-width:124px }
+}
+

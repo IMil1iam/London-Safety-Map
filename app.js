@@ -41,35 +41,76 @@ function dist(a, b) {
   return Math.hypot((a.x - b.x) * dx, (a.y - b.y) * dy)
 }
 
-function unpack(id = 'points', shift = 0) {
-  const bytes = Uint8Array.from(atob($(id).textContent.trim()), s => s.charCodeAt(0)),
-    v = new DataView(bytes.buffer),
-    h = [];
-  let pos = 0,
-    cnt = 0;
-  while (pos < v.byteLength) {
-    let y = v.getInt32(pos, true) / 1e6,
-      x = v.getInt32(pos + 4, true) / 1e6,
-      b = v.getUint8(pos + 8),
-      n = v.getUint16(pos + 9, true);
-    pos += 11;
-    h.push({
-      x,
-      y,
-      shift,
-      X: mx(x),
-      Y: my(y),
-      b,
-      a: bytes.subarray(pos, pos + n),
-      k: 0
-    });
-    pos += n;
-    cnt += n
+// One shared coordinate table, followed by independent 12-month record blocks.
+// Decode the current year first. Older years are expanded on demand.
+function byteReader(id) {
+  const str = atob($(id).textContent.trim());
+  let k = 0;
+  function byte() {
+    if (k >= str.length) throw Error('Truncated data block');
+    return str.charCodeAt(k++)
   }
-  if (cnt !== M.history.slice(24 + shift, 36 + shift).flat().reduce((a, b) => a + b, 0) || pos !== bytes.length) throw Error(
-    '数据校验失败');
+  function size() {
+    let x = 0;
+    for (let shift = 0; shift <= 28; shift += 7) {
+      const b = byte();
+      x += (b & 127) * 2 ** shift;
+      if (b < 128) return x
+    }
+    throw Error('Invalid integer')
+  }
+  function deltaInt() {
+    const x = size();
+    return x % 2 ? -(x + 1) / 2 : x / 2
+  }
+  return {byte, size, deltaInt, more: () => k < str.length}
+}
+
+function readLocations() {
+  const r = byteReader('locations'), out = [];
+  let lat = 0, lon = 0;
+  while (r.more()) {
+    const b = r.byte();
+    lat += r.deltaInt();
+    lon += r.deltaInt();
+    const x = lon / 1e6, y = lat / 1e6;
+    out.push({x, y, b, X: mx(x), Y: my(y)})
+  }
+  return out
+}
+const pointIndex = readLocations();
+
+function unpack(id = 'points', shift = 0) {
+  const r = byteReader(id), h = [];
+  const cnt = M.history.slice(24 + shift, 36 + shift).flat().reduce((a, b) => a + b, 0);
+  const codes = new Uint8Array(cnt);
+  let pos = 0;
+  for (const p of pointIndex) {
+    const n = r.size();
+    if (!n) continue;
+    const start = pos, end = start + n;
+    if (end > cnt) throw Error('Invalid record count');
+    let value = 0;
+    while (pos < end) {
+      const token = r.byte();
+      if (token < 168) {
+        value += token;
+        if (value >= 168) throw Error('Invalid category code');
+        codes[pos++] = value
+      } else {
+        const limit = pos + token - 166;
+        if (pos === start || limit > end) throw Error('Invalid run');
+        codes.fill(value, pos, limit);
+        pos = limit
+      }
+    }
+    h.push({x:p.x, y:p.y, b:p.b, X:p.X, Y:p.Y, shift, a:codes.subarray(start, end), k:0})
+  }
+  if (pos !== cnt || r.more()) throw Error('Data check failed');
   return h
 }
+
+
 const pts = unpack(),
   sets = {
     0: pts
@@ -641,8 +682,8 @@ function resultPanel() {
     '<div class="row space rangehead"><span>' + rangeLabel() + '</span>' + btn(L('查看两处', 'Fit both'), 'both', 'subtle') + '</div>' +
     categoryPicker(false) +
     twoRadii(marked, selected) + notes +
-    '<div class="row space">' + checks('circles', L('显示范围', 'Show rings')) + '<span class="muted">' + L('周边记录 · 起',
-      'Nearby reports') + '</span></div>' + periodControls() +
+    '<div class="row space">' + checks('circles', L('显示范围', 'Show rings')) + '<span class="scopeCaption">' + L('周边记录 · 含附近街道',
+      'Includes nearby streets') + '</span></div>' + periodControls() +
     '</section><section class="quiet"><details id="years"><summary>' + L('过去三年 · ', 'Three years · ') + metric() +
     '</summary><div id="yearRows"></div></details>' +
     (prior ? '<details><summary>' + L('查看去年同期', 'Same period last year') + '</summary><small>' + prevSpan() +
@@ -784,7 +825,57 @@ function composition(place = null) {
     '13 crime categories · Antisocial behaviour separate') + '</small></div>'
 }
 
+// Compare using exactly the same point-to-centre tests as stats().
+let sharedLast = null;
+function sharedRecords(a, b) {
+  const d = dist(a, b);
+  if (d >= 2000) return [null, null];
+  const key = [keyOf(a), keyOf(b), st.a, st.b].join('/');
+  if (!sharedLast || sharedLast.key !== key) {
+    const rows = [Array(15).fill(0), Array(15).fill(0)];
+    const factors = [delta(a.y), delta(b.y)];
+    function squared(p, place, scale) {
+      return ((p.y - place.y) * scale[1]) ** 2 + ((p.x - place.x) * scale[0]) ** 2
+    }
+    for (const year of dataFor(st.a, st.b)) {
+      for (const p of year) {
+        if (Math.abs(p.y - a.y) > .01 || Math.abs(p.y - b.y) > .01) continue;
+        const far = Math.max(squared(p, a, factors[0]), squared(p, b, factors[1]));
+        if (far > 1000000) continue;
+        for (const code of p.a) {
+          const month = Math.floor(code / 14) + p.shift, cat = code % 14;
+          if (month < st.a || month > st.b) continue;
+          for (let j = far <= 250000 ? 0 : 1; j < 2; j++) {
+            rows[j][cat]++;
+            if (cat !== 3) rows[j][14]++
+          }
+        }
+      }
+    }
+    sharedLast = {key, rows}
+  }
+  return sharedLast.rows.map((r,j) => d < (j + 1) * 1000 ? r[st.cat] : null)
+}
+
+function radiusHeading(k, shared) {
+  const scope = k ? L('1 公里','1 km') : L('500 米','500 m');
+  const inner = k ? '<small>' + L('含 500 米','incl. 500 m') + '</small>' : '';
+  const overlap = shared == null ? '' : '<span class="sharedCount">' +
+    L('范围重叠 · ' + fmt(shared) + ' 条两处均计入', 'Overlap · ' + fmt(shared) + ' counted in both') + '</span>';
+  return '<div class="radiuslabel"><span>' + scope + inner + '</span>' + overlap + '</div>'
+}
+
+function areaCaption(p) {
+  if (p.kind === 'station') return L('以车站标记为中心，含周边街道', 'Around the station pin, including nearby streets');
+  if (p.kind === 'gym') return L('以场馆标记为中心，含周边街道', 'Around the gym pin, including nearby streets');
+  if (p.kind === 'park') return L('以公园标记为中心，含周边街道', 'Around the park pin, including nearby streets');
+  if (p.kind === 'postcode') return L('以邮编中心为圆心，含周边街道', 'Around the postcode centre, including nearby streets');
+  return L('以地图标记为中心，含周边街道', 'Around the map pin, including nearby streets')
+}
+
+
 function twoRadii(a, b) {
+  const common = sharedRecords(a,b);
   let prior = canCompare(),
     pair = [a, b],
     values = pair.map(p => countAt(p).map(v => v[st.cat])),
@@ -794,7 +885,7 @@ function twoRadii(a, b) {
     '</span><span class="arrow">⌄</span></button>').join('');
   let plot = [0, 1].map(k => {
     let radius = k ? '1 km' : '500 m';
-    return '<div class="barpair"><div class="radiuslabel">' + radius + '</div>' + pair.map((p, i) => {
+    return '<div class="barpair">' + radiusHeading(k, common[k]) + pair.map((p, i) => {
       let n = values[i][k],
         key = i ? 'b' : 'a';
       return '<div class="comparebar ' + key + '" aria-label="' + esc(locationTitle(p) + ' · ' + radius + ' · ' + fmt(n)) +
@@ -846,12 +937,20 @@ function render() {
 
 function resize() {
   let rect = $('map').getBoundingClientRect();
-  w = rect.width;
-  h = rect.height;
+  const priorWidth = w;
+  w = Math.max(0, Number.isFinite(rect.width) ? rect.width : 0);
+  h = Math.max(0, Number.isFinite(rect.height) ? rect.height : 0);
+  if (!w || !h) {
+    dirty = true;
+    return
+  }
+  $('map').classList.toggle('shallow',h < 302);
+  $('map').classList.toggle('tiny',h < 197);
   cv.width = Math.round(w * dpi());
   cv.height = Math.round(h * dpi());
   cv.style.width = w + 'px';
   cv.style.height = h + 'px';
+  if (priorWidth && priorWidth !== w && tab === 'detail' && marked) framePair();
   dirty = true;
   render()
 }
@@ -920,6 +1019,100 @@ function updateBaseLabels() {
   hideNames = hide
 }
 
+// Keep the local outline usable when WebGL, the renderer, or tiles fail.
+let rendererScript = null, mapTimer = 0, attempt = 0;
+function drawBaseNotice() {
+  const box = $('mapNotice');
+  if (!box) return;
+  const visible = st.base !== 2 && (vecState === 'failed' || vecState === 'slow');
+  box.hidden = !visible;
+  if (visible) {
+    $('mapNoticeText').textContent = L('街道底图暂未加载，统计仍可用','Street map unavailable. Counts still work.');
+    $('mapRetry').textContent = L('重试','Retry')
+  }
+}
+function stopMapTimer() {
+  clearTimeout(mapTimer);
+  mapTimer = 0
+}
+function waitForBase() {
+  stopMapTimer();
+  const epoch = attempt;
+  mapTimer = setTimeout(() => {
+    if (epoch !== attempt || vecState === 'ready' || st.base === 2) return;
+    vecState = 'slow';
+    drawBaseNotice();
+    render()
+  }, 9500)
+}
+function startRenderer() {
+  if (typeof window === 'undefined' || st.base === 2) return;
+  vecState = 'loading';
+  drawBaseNotice();
+  waitForBase();
+  if (window.maplibregl) { render(); return }
+  const epoch = attempt;
+  const ml = document.createElement('script');
+  rendererScript = ml;
+  ml.src = 'https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.2/dist/maplibre-gl.js';
+  ml.crossOrigin = 'anonymous';
+  ml.integrity = 'sha384-1qC0PnXk2fgMDybOtZF1ui4LM5Sxm7o0TbEkwfxTTVdlZvuNENNGCKUub7d644HP';
+  ml.onload = () => { if (epoch === attempt) render() };
+  ml.onerror = () => {
+    if (epoch !== attempt) return;
+    stopMapTimer();
+    vecState = 'failed';
+    drawBaseNotice();
+    render()
+  };
+  document.head.append(ml)
+}
+function retryMap() {
+  if (typeof window === 'undefined' || st.base === 2) return;
+  attempt++;
+  stopMapTimer();
+  const old = vector;
+  vector = null;
+  try { old?.remove() } catch {}
+  rendererScript?.remove();
+  rendererScript = null;
+  oldStyle = -1;
+  oldPosition = '';
+  hideNames = false;
+  suppressed = [];
+  startRenderer();
+  render()
+}
+function observeMap(map) {
+  function ready() {
+    if (vector !== map || vecState === 'failed' || vecState === 'ready') return;
+    if (!map.isStyleLoaded()) return;
+    vecState = 'ready';
+    stopMapTimer();
+    drawBaseNotice();
+    render()
+  }
+  map.on('load',ready);
+  map.on('idle',ready);
+  map.on('error',() => {
+    if (vector !== map || vecState === 'failed') return;
+    if (vecState === 'loading') vecState = 'issue';
+    if (vecState === 'ready' && !map.isStyleLoaded()) {
+      vecState = 'issue';
+      waitForBase();
+      render()
+    }
+  });
+  map.on('webglcontextlost',() => {
+    if (vector !== map) return;
+    vecState = 'failed';
+    stopMapTimer();
+    drawBaseNotice();
+    render()
+  })
+}
+
+
 function base() {
   const el = $('streetBase');
   ctx.clearRect(0, 0, w, h);
@@ -941,27 +1134,14 @@ function base() {
           trackResize: false,
           maxPitch: 0
         });
-        vector.on('load', () => {
-          vecState = 'ready';
-          render()
-        });
-        vector.on('idle', () => {
-          if (vecState !== 'ready') {
-            vecState = 'ready';
-            render()
-          }
-        });
-        vector.on('error', () => {
-          if (vecState === 'loading' && !vector.isStyleLoaded()) {
-            vecState = 'issue';
-            render()
-          }
-        })
+        observeMap(vector);
+        waitForBase()
       } else if (oldStyle !== st.base) {
         suppressed = [];
         hideNames = false;
         oldStyle = st.base;
         vecState = 'loading';
+        waitForBase();
         vector.setStyle(style, {
           diff: false
         })
@@ -980,6 +1160,7 @@ function base() {
       vecState = 'failed'
     }
   }
+  drawBaseNotice();
   lastBad = st.base === 2 || vecState !== 'ready';
   if (el) el.style.visibility = lastBad ? 'hidden' : 'visible';
   if (lastBad) {
@@ -1248,6 +1429,7 @@ function heat() {
 
 function paint() {
   raf = 0;
+  if (!(w > 0 && h > 0) || !Number.isFinite(w + h)) return;
   S = 256 * 2 ** z;
   ctx.setTransform(dpi(), 0, 0, dpi(), 0, 0);
   ctx.lineCap = 'round';
@@ -1856,9 +2038,9 @@ function detailsPanel() {
   if (note) s += '<div class="basis">' + note + '</div>';
   s += '<section class="around"><div class="row space"><strong>' + L('周边记录', 'Nearby reports') + '</strong><small>' + rangeLabel() +
     '</small></div>' + categoryPicker(false);
-  if (park) s += '<p class="hint">' + L('以公园标记为圆心，含周边街道。', 'Centred on the park pin, including nearby streets.') + '</p>';
+  s += '<p class="scopeCaption">' + areaCaption(p) + '</p>';
   s += '<div class="metrics">' + v.map((x, j) => '<div><small>' + L(['500 米内', '1 公里内'][j], ['Within 500 m', 'Within 1 km'][j]) +
-      '</small><div class="num">' + fmt(x[idx]) + L('<span class="amount">起</span>', '') + '</div>' + trend(x[idx], prior ? countAt(
+      (j ? '<span class="included">' + L('含 500 米','incl. 500 m') + '</span>' : '') + '</small><div class="num">' + fmt(x[idx]) + L('<span class="amount">起</span>', '') + '</div>' + trend(x[idx], prior ? countAt(
         p, true)[j][idx] : null) + '</div>').join('') + '</div><div class="row space compareline">' + compareButton('mark') +
     checks('circles', L('显示范围', 'Show rings')) + '</div></section>';
   s += '<section class="travelshort"><div class="follow">' + btn(L('从这里出发', 'Start here'), 'origin', 'secondary') + btn(L('去这里',
@@ -1902,6 +2084,8 @@ function openDialog(t, body) {
 $('close').onclick = () => $('more').close();
 
 function sidebar(preserve = false) {
+  $('aside').classList.toggle('readingPlace', tab === 'detail' && !marked);
+  $('aside').classList.toggle('readingPair', tab === 'detail' && !!marked);
   let prev = $('content').scrollTop;
   let current = tab === 'pick' && fromGyms() ? 'places' : tab === 'pick' || (tab === 'detail' && marked) ? 'map' : tab ===
     'detail' ? (selected.kind === 'gym' ? 'places' : selected.kind === 'park' ? 'parks' : 'map') : tab;
@@ -1962,7 +2146,7 @@ function info() {
       L('常住人口', 'Resident population')), link('https://en.wikipedia.org/wiki/List_of_London_boroughs', L('区域面积', 'Areas')), link(
       'https://tfl.gov.uk/corporate/terms-and-conditions/transport-data-service', 'Powered by TfL Open Data')
   ].join(' · ');
-  openDialog(L('数据来源', 'Sources') + ' · v0.9.1', '<section><h3>' + L('伦敦街道记录', 'Street reports') + ' · 2023.11 – 2026.10</h3><p>' +
+  openDialog(L('数据来源', 'Sources') + ' · v0.9.2', '<section><h3>' + L('伦敦街道记录', 'Street reports') + ' · 2023.11 – 2026.10</h3><p>' +
     data + ' · ' + L('伦敦大都会与伦敦金融城两支警队共 ' + count + ' 条记录，含反社会行为。记录地点经过匿名处理。人流量也会影响记录数，不能把它换算成个人遇险概率。',
       'Metropolitan and City of London police. ' + count +
       ' records including antisocial behaviour, with anonymised locations. Counts reflect footfall as well as reported incidents. They do not measure individual risk.'
@@ -1970,8 +2154,8 @@ function info() {
       'Robbery includes individuals and businesses. All recorded crime covers 13 categories. Counts around stations, parks and gyms include surrounding streets.'
       ) + '</p></section><section>' +
     block(L('图表与口径', 'Reading the charts'), L(
-      '柱状图按月显示记录，点柱查看数值。两地横条共用零起点和同一刻度。1 公里已含 500 米范围。环形图按全部刑事犯罪计算，反社会行为另计。同比采用去年相同月份、范围和类别。',
-      'Tap a column to see a month. Both places and both radii share one bar scale starting at zero. The 1 km count includes the inner 500 m. The ring shows the crime mix excluding antisocial behaviour. YoY compares the same months, radius and category one year earlier.'
+      '柱状图按月显示记录，点柱查看数值。两地横条共用零起点和同一刻度。1 公里已含 500 米范围。两地圈选重叠时，共同记录会分别计入 A 和 B。环形图按全部刑事犯罪计算，反社会行为另计。同比采用去年相同月份、范围和类别。',
+      'Tap a column to see a month. Both places and both radii share one bar scale starting at zero. The 1 km count includes the inner 500 m. Reports in overlapping circles count towards both places. The ring shows the crime mix excluding antisocial behaviour. YoY compares the same months, radius and category one year earlier.'
       )) +
     block(L('行政区与时间范围', 'Boroughs and dates'), met + ' · 2024.12 – 2026.11. ' + L(
       '个人财物抢劫按 32 区单独发布，着色按每平方公里月均记录。伦敦金融城为灰色。周边统计使用街道记录并跨行政区计算。',
@@ -1983,8 +2167,8 @@ function info() {
       ' rail station points are mapped. British Transport Police coverage is incomplete and excluded. Damage and arson figures show a break in May 2026.'
       )) +
     block(L('联网与隐私', 'Connections and privacy'), L(
-      '本机保存语言和收藏。底图通过 OpenFreeMap 加载。联网查找会向 Photon 或 Postcodes.io 发送查询内容。路线由伦敦交通局提供。',
-      'Language and saved places stay in this browser. OpenFreeMap serves the basemap. Online searches send the query to Photon or Postcodes.io. TfL provides the journey planner.'
+      '本机保存语言和收藏。底图通过 OpenFreeMap 加载。联网查找会向 Photon 或 Postcodes.io 发送查询内容。路线查询向伦敦交通局发送起终点坐标。打开 Google 地图会发送相应位置。GitHub Pages 会记录访问 IP。',
+      'Language and saved places stay in this browser. OpenFreeMap serves the basemap. Online searches send the query to Photon or Postcodes.io. Route searches send start and destination coordinates to TfL. Google Maps receives locations when opened. GitHub Pages logs visitor IP addresses.'
       )) +
     block(L('来源及许可', 'Attribution'), sources +
       '<br>Contains public sector information licensed under the Open Government Licence v3.0. Contains National Statistics and Ordnance Survey data © Crown copyright and database right 2015, 2025. Royal Mail data © Royal Mail copyright and database right 2025.'
@@ -2242,7 +2426,7 @@ async function live() {
 let searchID = 0,
   searchRows = [],
   rowIndex = -1;
-const norm = t => String(t || '').normalize('NFKC').toLowerCase().replace(/[^a-z\d\u4e00-\u9fff]/g, '');
+const norm = t => String(t || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z\d\u4e00-\u9fff]/g, '');
 const unitPC = q => /^[a-z]{1,2}\d[a-z\d]?\s*\d[a-z]{2}$/i.test(q),
   outward = q => /^[a-z]{1,2}\d[a-z\d]?$/i.test(q);
 const boroughPoints = borough.map((n, index) => ({
@@ -2255,6 +2439,7 @@ const catalogue = [...allPlaces, ...boroughPoints];
 function namesFor(p) {
   let alias = p.kind === 'borough' ? M.search.boroughs[p.n] : p.alias;
   let names = [p.n, ...alias || []];
+  if (p.kind === 'landmark') names.push(p.n.replace(/^the /i,''), 'The ' + p.n);
   if (p.kind === 'gym') names.push(p.area + ' climbing', p.area + ' climbing gym', p.area + ' bouldering');
   if (p.kind === 'station')
     for (let a of [...names]) names.push(...(/[\u4e00-\u9fff]/.test(a) ? [a + '站', a + '地铁站'] : [a + ' station', a + ' tube']));
@@ -2373,34 +2558,59 @@ function localSearch() {
   results(q, list, true, note);
   return list
 }
+// Merge marked public landmarks with geocoder results. Exact names precede businesses.
+function placeTerm(s) {
+  return norm(String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/^\s*the\s+/i,'').replace(/&/g,' and '))
+}
+function lookupResults(q, features) {
+  const key = placeTerm(q);
+  const local = matches(q, true).filter(row => row.rank === 0).map(row => row.p);
+  const rows = [];
+  for (const f of features || []) {
+    const prop = f?.properties || {}, coords = f?.geometry?.coordinates;
+    if (!Array.isArray(coords) || !coords.slice(0,2).every(Number.isFinite)) continue;
+    const [x,y] = coords;
+    if (!(x >= -.6 && x <= .4 && y >= 51.2 && y <= 51.75)) continue;
+    const name = String(prop.name || prop.street || '').trim();
+    if (!name) continue;
+    const n = [...new Set([name, prop.street, prop.postcode].filter(Boolean))].join(' · ').slice(0,200);
+    const p = {n, x, y, kind:'place'};
+    if (!coverage(p).inside) continue;
+    const term = placeTerm(name);
+    const rank = term === key ? 0 : term.startsWith(key) ? 1 : term.includes(key) ? 2 : 3;
+    if (rank === 0 && local.some(l => dist(p,l) < 250)) continue;
+    if (rows.some(row => row.term === term && dist(row.p, p) < 180)) continue;
+    rows.push({p, term, rank})
+  }
+  return [...local, ...rows.sort((a,b) => a.rank - b.rank).map(row => row.p)].slice(0,10)
+}
+
 async function ext(q) {
-  let id = ++searchID,
-    pc = unitPC(q);
+  q = q.trim().slice(0,160);
+  if (!q) return;
+  const id = ++searchID, pc = unitPC(q);
   results(q, [], false, L('正在联网查询…', 'Searching…'));
   try {
-    let j = await jsonGet(pc ? 'https://api.postcodes.io/postcodes/' + encodeURIComponent(q) :
-      'https://photon.komoot.io/api/?lang=en&limit=8&bbox=-0.52,51.28,0.34,51.70&q=' + encodeURIComponent(q));
+    const j = await jsonGet(pc ? 'https://api.postcodes.io/postcodes/' + encodeURIComponent(q) :
+      'https://photon.komoot.io/api/?lang=en&limit=12&bbox=-0.52,51.28,0.34,51.70&q=' + encodeURIComponent(q));
     if (id !== searchID) return;
-    let r = pc ? [{
-      n: j.result.postcode,
-      x: j.result.longitude,
-      y: j.result.latitude,
-      kind: 'postcode'
-    }] : j.features.map(f => ({
-      n: [f.properties.name, f.properties.street, f.properties.postcode].filter(Boolean).join(' · '),
-      x: f.geometry.coordinates[0],
-      y: f.geometry.coordinates[1],
-      kind: 'place'
-    }));
-    let list = r.filter((p, i) => p.n && p.y >= 51.28 && p.y <= 51.70 && p.x >= -.52 && p.x <= .34 && r.findIndex(k => k.n === p
-      .n && dist(k, p) < 200) === i);
-    if (pc && list.length === 1) return chooseResult(list[0]);
+    if (pc) {
+      const p = {n:j.result?.postcode, x:j.result?.longitude, y:j.result?.latitude, kind:'postcode'};
+      if (p.n && Number.isFinite(p.x) && Number.isFinite(p.y) && coverage(p).inside) return chooseResult(p);
+      results(q, [], false, L('请使用大伦敦范围内的邮编。','Choose a Greater London postcode.'));
+      return
+    }
+    const list = lookupResults(q, j.features);
     results(q, list, false, list.length ? '' : L('未找到地点，请补充路名或邮编。', 'No match. Try a street or postcode.'))
   } catch (e) {
-    if (id === searchID) results(q, [], true, e.message === 'HTTP 404' ? L('未找到这个邮编', 'Postcode not found') : L('暂时无法联网，请使用内置地点',
-      'Online search unavailable. Try a saved or built-in place.'))
+    if (id !== searchID) return;
+    const local = pc ? [] : matches(q, true).map(r => r.p);
+    results(q, local, true, e.message === 'HTTP 404' ? L('未找到这个邮编', 'Postcode not found') :
+      L('联网搜索暂不可用，可选内置地点或在地图上点选。','Online search unavailable. Use a built-in place or tap the map.'))
   }
 }
+
 
 function submitQuery() {
   let q = $('q').value.trim();
@@ -2457,6 +2667,7 @@ const compact = () => typeof window !== 'undefined' && window.matchMedia('(max-w
 function snap(n) {
   dock = n;
   let sheet = $('aside');
+  sheet.classList.toggle('readingPlace', tab === 'detail' && !marked);
   sheet.classList.toggle('readingPair', tab === 'detail' && !!marked);
   sheet.classList.toggle('collapsed', n === 0);
   sheet.classList.toggle('tall', n === 2);
@@ -2550,7 +2761,9 @@ function reset() {
   mixRadius = 0;
   priorView = null;
   settingsOpen = false;
+  const resumeMaps = st.base === 2 && vecState !== 'ready';
   st = defaults();
+  if (resumeMaps) retryMap();
   selected = null;
   focus = false;
   parkSort = 'az';
@@ -2616,6 +2829,7 @@ document.addEventListener('click', e => {
     readMonth(b);
     return
   }
+  if (a === 'mapretry') return retryMap();
   if (b?.id !== 'language' && e.target !== cv && !['zin', 'zout', 'center', 'mobile', 'handle', 'saved'].includes(b?.id) && !a
     ?.startsWith('favgo')) dismissSearch();
   if (b?.dataset.tab) {
@@ -2717,7 +2931,14 @@ document.addEventListener('click', e => {
       showRoute()
     }
   } else if (a.startsWith('style')) {
+    const wasOutline = st.base === 2;
     st.base = i;
+    if (i === 2) {
+      stopMapTimer();
+      drawBaseNotice()
+    } else if (vecState !== 'ready' && (wasOutline || vecState === 'failed' || vecState === 'slow' || vecState === 'issue')) {
+      retryMap()
+    }
     render()
   } else if (a === 'grid' || a === 'heat') {
     st.choro = false;
@@ -2786,13 +3007,4 @@ resize();
 city();
 sidebar();
 new ResizeObserver(resize).observe($('map'));
-if (typeof window !== 'undefined') {
-  const ml = document.createElement('script');
-  ml.src = 'https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.2/dist/maplibre-gl.js';
-  ml.onload = render;
-  ml.onerror = () => {
-    vecState = 'failed';
-    render()
-  };
-  document.head.append(ml)
-}
+startRenderer();

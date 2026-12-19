@@ -4,14 +4,16 @@
 
 Explore the recent geography of recorded crime in Greater London. Search for a destination or tap the map, then compare two places using the same time period, category and distances. Available in English and Simplified Chinese.
 
-**Version 1.0 · 19 December 2026**  
+**Version 1.1 · 19 December 2026**  
 Street records cover November 2023 to October 2026. The separate borough series covers December 2024 to November 2026.
 
-Open the public map above or use the included **index.html**. Version 1.0 uses the same police records as v0.9.7.
+Open the public map above or use the included **index.html**. Version 1.1 uses the same police records as v1.0.
 
 ## What this release includes
 
-Each download contains the complete map. Open **Explore** beside **Compare places** to browse 24 illustrated locations. Zoom in for the two West End squares. The library at Canada Water is also visible at the opening scale on larger screens when space permits. The gallery always includes all 24 places.
+Each download contains the complete map. On mobile, search a full postcode, tap a street or choose **Use my location**. The location button requests one position and does not save it automatically. A station match refers to the area around the station. Tap **Stats & filters** or expand the bottom sheet for the charts. Swipe the handle down to make room for the map. Use **My London** for saved places and comparisons.
+
+Open **Explore → Landmark tours** to browse 24 illustrated locations. Zoom in for the two West End squares. The library at Canada Water is also visible at the opening scale on larger screens when space permits. The gallery always includes all 24 places.
 
 Select **Down the Thames** to explore eight stops from the Shard to Greenwich Park, or **West End squares** for Piccadilly Circus, Trafalgar Square and Covent Garden Market. Tap a picture in the strip, swipe across the place card or use the arrows. With the strip focused, the left and right arrow keys step through the stops and Home and End reach the first and last stops.
 
@@ -19,7 +21,7 @@ Changing the radius, dates or category updates all the counts together. On small
 
 A tour is an ordered collection of map locations. It does not specify a walking path. Distances are approximate straight-line separations. Search results for Piccadilly Circus distinguish the square fountain from the station. The Stratford illustration opens London Stadium. The station is a separate search result.
 
-The **Gyms** menu filters the 32 entries by brand. Choose **LCC** for the eight London Climbing Centres. In **Parks**, use the crown to see the seven Royal Parks in this directory. Select the crown again or use **Show all** to restore all 42 parks. Tap a numbered cluster to zoom in. Directory filters do not remove places from search.
+The **Explore → Climbing gyms** menu filters the 32 entries by brand. Choose **LCC** for the eight London Climbing Centres. In **Explore → Parks & gardens**, use the crown to see the seven Royal Parks in this directory. Select the crown again or use **Show all** to restore all 42 parks. Tap a numbered cluster to zoom in. Directory filters do not remove places from search.
 
 | Version | Included changes |
 | --- | --- |
@@ -30,6 +32,7 @@ The **Gyms** menu filters the 32 entries by brand. Choose **LCC** for the eight 
 | 0.9.6 | Eight more illustrations, a landmark gallery, gym brand filters and park symbols |
 | 0.9.7 | Eight more illustrations, two tours, five new map references and shared counts between neighbouring stops |
 | 1.0 | Public release of the 0.9.7 map with updated English and Chinese source headings |
+| 1.1 | Mobile search and map controls, optional one-time location, Explore, My London and clearer station results |
 
 The latest 1, 3, 6 and 12 month presets now follow each source's own calendar. When switching sources, manually selected dates stay fixed if both sources cover them. Otherwise the map moves the range into the available months, preserves its length where possible and displays the new dates. The source cutoff appears next to the period control.
 
@@ -40,8 +43,8 @@ The map flags the May 2026 break in criminal damage and arson records. It suppre
 Follow the website link above on a phone or computer. No account is needed. For a portable desktop copy, open **index.html** in a modern browser. Select the logo to return to the initial map. The upper-right language button keeps the selection in place.
 
 - On the street map, tap a column or drag across the chart for a single-month preview. Press play to move through the selected months once. Pause to inspect one month. Use **Full period** or Escape to restore the full map. Picking a point or starting a comparison during preview uses that month. The date controls and detailed breakdown on the overview refer to the complete selected period. Borough columns only display a readout.
-- Select an illustration to inspect its surroundings. On a computer, hover first for a quick 500 m count. Use the arrows or swipe across the illustration in the place panel to move between all 24 landmarks outside a tour. The flag button hides the illustrations. The marker dot anchors the drawing to the catalogue location.
-- Choose **Explore nearby** on the all-London street map. Pan the map under the circle or use the arrow keys to update the count within 500 m. **Inspect here** opens the point for comparison, and Escape restores the previous view. This tool uses the map position and does not request device location.
+- Select an illustration to inspect its surroundings. On a computer, hover first for a quick 500 m count. Use the arrows or swipe across the illustration in the place panel to move between all 24 landmarks outside a tour. On desktop the flag button hides the illustrations. On mobile use the map layers button. The marker dot anchors the drawing to the catalogue location.
+- Choose **Scan nearby** on the all-London street map. Pan the map under the circle or use the arrow keys to update the count within 500 m. **Inspect here** opens the point for comparison, and Escape restores the previous view. This tool uses the map position and does not request device location.
 - Open **Layers and statistics** for layer visibility, opacity, grid options and breakdowns. Use the expand icon on the map for a Greater London view. The logo returns to the illustrated London view. The all-London headline covers the entire selected area, even when only a few streets are visible.
 - Use the radius slider, arrow keys or four labelled shortcuts. When there is room, the map shows a draggable handle on each circle. Both the map and the count change in 50 m steps from 250 m to 1 km. The curve shows the cumulative number of reports as distance increases.
 - Choose **Compare places** on the map. Pick A and B by name or on the map. Both bars start at zero and use the same scale. Click either name to change it. If the circles intersect, the overlap label shows how many reports count towards both locations at the selected radius. Those records are already included in both bars.
@@ -82,21 +85,21 @@ The checks validate the place inventory, both calendars, the MPS series structur
 
 ## Privacy and availability
 
-No sign-in, site analytics or automatic location request. GitHub Pages logs IP addresses. The map renderer uses a pinned integrity hash. If street tiles fail, the local outline still supports point selection and comparisons. Select Retry to attempt loading the street layer again. Language and saved places use browser storage when available. A fresh browser starts with empty favourites and route fields. Reset clears the current selection, filters and route, and leaves language and saved places intact.
+No sign-in, site analytics or automatic location request. After a tap on **Use my location**, the browser may request permission. The map checks the position locally against its London boundary. Online tiles reflect the area in view. If you save a location, its coordinates are stored in the current browser. Location requires a supported secure context and can fail or be approximate. GitHub Pages logs IP addresses. The map renderer uses a pinned integrity hash. If street tiles fail, the local outline still supports point selection and comparisons. Select Retry to attempt loading the street layer again. Language and saved places use browser storage when available. A fresh browser starts with empty favourites and route fields. Reset clears the current selection, filters and route, and leaves language and saved places intact.
 
 Counts, comparison, place directories and a simplified map can work from the downloaded file. Online street maps, geocoding and journey planning use external services. Opening the hosted page and loading map tiles generates standard network requests. External providers can see the requested map area. See [online services](SOURCES.md#online-services) before deploying at scale.
 
 ## 中文使用
 
-在本机打开同目录的 **index.html** 即可使用。切换数据源时，近期快捷时段会跟随各自的最新月份。手动选定的起止月在两边都可用时保持不变。时间范围超出数据覆盖时，界面会提示调整后的月份。v1.0 沿用 v0.9.7 的警方数据。
+在本机打开同目录的 **index.html** 即可使用。切换数据源时，近期快捷时段会跟随各自的最新月份。手动选定的起止月在两边都可用时保持不变。时间范围超出数据覆盖时，界面会提示调整后的月份。v1.1 沿用 v1.0 的警方数据。手机上可输入完整邮编、点地图或主动选择「使用我的位置」。定位点不会自动收藏。点「统计与筛选」查看图表，通过「探索」找地标、攀岩馆和公园。点星标后可在「我的伦敦」切换和对比常用地点。
 
-点「攀岩馆」后可按品牌筛选。选择 LCC 可查看 8 家场馆。点「公园」里的皇冠可筛出当前目录收录的 7 座皇家公园，再点一次恢复全部 42 座。点地图上的数字可放大查看相邻地点。筛选仅影响当前目录和地图标记，搜索仍能找到其他地点。
+在「探索」里点「攀岩馆」后可按品牌筛选。选择 LCC 可查看 8 家场馆。点「公园与花园」里的皇冠可筛出当前目录收录的 7 座皇家公园，再点一次恢复全部 42 座。点地图上的数字可放大查看相邻地点。筛选仅影响当前目录和地图标记，搜索仍能找到其他地点。
 
 点「地标漫游」可查看全部 24 处插画。选择「沿河向东」，从碎片大厦逐站看到格林威治公园。选择「西区广场」，可以对照皮卡迪利广场、特拉法加广场与考文特花园市场。点地图上方的小插画即可跳到任意一站，也可以横滑地点插画或点左右箭头。两座广场在放大后显示。搜索皮卡迪利广场时，请区分广场喷泉和同名地铁站。
 
 各站沿用同一统计时段、类别与半径。拖动半径尺，当前站和相邻一站共同计入的记录数也会变化。点「对比上一站」或「对比下一站」查看两个圈，点「结束比较」回到漫游。计算两圈合计时需扣除一次重叠记录。站间距离为近似直线距离。漫游只展示地点顺序，出行导航请用「路线」。
 
-打开地标后，用卡片上的左右箭头或横滑插画切换。斯特拉特福插画以伦敦体育场为统计中心，车站可单独搜索。点小旗可关闭插画。选择「探索周边」，把地图拖到圆圈下方，查看圆心 500 米内的记录。点「查看此处」可选定这个地点并继续比较。此功能不需要设备定位。
+打开地标后，用卡片上的左右箭头或横滑插画切换。斯特拉特福插画以伦敦体育场为统计中心，车站可单独搜索。电脑端点小旗、手机端点左上方的图层按钮可关闭插画。选择「拖图查周边」，把地图拖到圆圈下方，查看圆心 500 米内的记录。点「查看此处」可选定这个地点并继续比较。此功能不需要设备定位。
 
 首屏按可用空间显示部分地标，侧栏「全伦敦」统计数覆盖整个大伦敦。想看全境请用地图上的四角展开按钮。地图显示、不透明度和明细在「图层与详细统计」里。
 

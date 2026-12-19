@@ -90,6 +90,8 @@ The following website icons and logos were taken from the respective public oper
 
 ## Online services
 
+On a phone, **Use my location** requests a single position from the browser, with a ten-second timeout. No location is requested on page load. The map checks the reported coordinates against its London boundary and counts nearby records on the device. Accuracy varies. Saving the pin is optional. Online map tiles, a route request and opening an external map may reveal the viewed area or selected point to those services.
+
 [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) records the IP address of website visitors for security. Language and saved place names, types and coordinates use the current browser’s local storage. The app does not synchronise them across visitors or devices. A new route does not trigger a request until the user asks for directions.
 
 - [MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js) 5.6.2 is loaded with SHA-384 subresource integrity via jsDelivr for the vector map. The default Positron style uses local colour overrides for water, woodland, park, residential and background layers. Map tiles from [OpenFreeMap](https://openfreemap.org/) with [OpenMapTiles](https://openmaptiles.org/) and OpenStreetMap attribution. The map requests visible tiles over the network. Basemap tiles are not bundled.

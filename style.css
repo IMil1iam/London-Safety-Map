@@ -4882,3 +4882,122 @@ main {position:relative;isolation:isolate}
   #aside.tourOn #content .around>.row:first-child strong{font-size:12px}
   #aside.tourOn #content .around>.row:first-child small{font-size:10.5px}
 }
+
+/* Handheld map and place sheets */
+.areaWelcome,#handleLabel,#nearRead,header #saved span,.pinZoomHint {display:none}
+header #saved {align-items:center;justify-content:center;display:inline-flex}
+header #saved.has svg,#app>nav #saved.has svg {fill:#ffcc6b}
+#content .around .scopeCaption, #content .riskNote {line-height:1.48;font-size:12px;color:#435f71;margin:6px 0 0}
+#content .riskNote {margin-top:1px}
+.savedFlip {display:flex;align-items:center;gap:5px;margin-bottom:7px}
+.savedFlip button {display:flex;align-items:center;justify-content:center;background:transparent;color:#174c71;min-height:36px;border-color:#c5d2d7}
+.savedFlip .flipLabel {flex:1;border:0;font-size:13px;font-weight:600}
+#more:has(.placeShelf,.myShelf,.introHelp) {color:var(--ink);background:var(--paper);width:min(460px,94vw);border:1px solid #c6cfd2}
+#more:has(.placeShelf,.myShelf,.introHelp) .head {padding:14px 19px;background:var(--paper);border-bottom:1px dashed #a5b5bc;z-index:2}
+#more:has(.placeShelf,.myShelf,.introHelp) h2 {font:600 24px/1.2 Georgia,"Songti SC",serif}
+#more :is(.placeShelf,.myShelf,.introHelp) {padding:4px 18px 21px;border:0}
+#more .introHelp h3 {font-size:16px;margin-top:17px}
+#more .introHelp p {margin:6px 0 14px;line-height:1.65;font-size:14px}
+.shelfRow,.openSaved {display:flex;width:100%;text-align:left;align-items:center;gap:14px;padding:13px 2px;border:0;background:none;border-radius:0;color:var(--ink)}
+.shelfRow {min-height:92px;border-bottom:1px solid #ccd7db}
+.shelfRow:hover,.openSaved:hover,.savedFlip button:hover {background:#e9f1ef}
+.shelfRow>span:nth-child(2),.openSaved>span:nth-child(2) {flex:1;min-width:0;overflow-wrap:anywhere}
+.shelfRow b,.openSaved strong {font-size:16px;display:block;line-height:1.25}
+.shelfRow small,.openSaved small {display:block;color:#4e6474;line-height:1.45;margin-top:4px;font-size:13px}
+.shelfRow>svg {flex:none}
+.miniPrint,.savedPic {width:75px;height:64px;flex:none;display:grid;place-items:center}
+.miniPrint>svg,.savedPic>svg:not([width]) {width:100%;height:100%;max-width:100%;max-height:100%}
+.savedPic {width:42px;height:42px}
+.openSaved {min-width:0;flex:1;gap:10px}
+.myShelf .savedrow {margin:0;border-bottom:1px solid #cfdbde}
+.myShelf .savedrow .subtle {min-height:42px;padding:4px 6px;font-size:13px}
+.myShelf .welcomeLine span {display:block;margin:16px auto 8px;max-width:122px}
+#more .myShelf p {font-size:14px;line-height:1.6}
+#more .myShelf p.muted {margin:13px 0 0;font-size:12px;text-align:center}
+#more .fullAction,.areaActions button {display:flex;align-items:center;justify-content:center;min-height:45px;background:#153956;color:white;border:1px solid #153956;gap:8px;font-weight:600;font-size:14px}
+#more .fullAction {width:100%;margin-top:15px}
+#more .secondaryFind,.areaActions .openStats {background:transparent;color:#173956;border-color:#9eb2b9}
+#more .fullAction:hover,.areaActions button:hover {background:#255372;color:white}
+#more .fullAction svg,.areaActions svg {flex:none}
+@media (max-width:760px) {
+  .pinZoomHint {display:block;margin-top:6px}
+  .readGuide {display:inline-grid;place-items:center;width:36px;height:40px;min-height:40px;background:transparent;color:#45657b;border:0;padding:0;margin-left:-3px}
+  .readGuide:active {background:#e4ecef}
+  #map.citymap.shallow:not(.tiny) .legend .row.muted {display:flex;font-size:10px}
+  #app>nav {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;flex:none;z-index:5;padding:2px 7px max(4px,env(safe-area-inset-bottom));margin:0;border:0;border-top:1px solid #cdd6d8;border-radius:0;background:var(--paper)}
+  #app>nav button,#app>nav #saved {position:relative;display:flex;flex-flow:column nowrap;align-items:center;justify-content:center;gap:3px;padding:4px 0 1px;min-height:52px;height:auto;line-height:1.2;min-width:0;width:100%;max-width:none;border:0;background:none;color:#486074;border-radius:8px;font-size:12px;font-weight:520;letter-spacing:.1px;white-space:nowrap;touch-action:manipulation}
+  #app>nav button.active,#app>nav #saved.active {color:#0f3356;font-weight:700}
+  #app>nav button.active svg {color:#d44426;stroke-width:2.1}
+  #app>nav button:active {background:#e8edec}
+  header {gap:6px}
+  header .topactions {gap:3px}
+  header #about {width:35px;min-width:35px;height:40px;justify-content:center}
+  header .search #q {font-size:16px;padding-left:32px;padding-right:30px}
+  header .search #q::placeholder {font-size:14px}
+  #results {border-radius:14px;max-height:min(48dvh,390px);overscroll-behavior:contain}
+  #results .pick {min-height:49px;font-size:15px}
+  #results .search-note {font-size:13px;line-height:1.5;padding:12px 15px;color:#334f66;background:#fff9e9}
+  #app #map #artToggle,#app #map #mobile {display:none}
+  #app #map .ctrl button {width:38px;height:39px;min-height:39px}
+  #app #map #base {height:39px;min-height:39px;width:39px}
+  #app #map #exploreCentre {min-height:39px}
+  #app #aside {background:var(--paper);border-top:1px solid #cbd4d2;min-height:42px;box-shadow:0 -3px 11px #263e5312}
+  #app #aside #handle {height:27px;min-height:27px;background:var(--paper);border:0;flex-direction:column;gap:4px}
+  #handle i {background:#a6b8bf;width:42px}
+  #app #aside.collapsed,#app #aside.collapsed #handle {height:48px;min-height:48px}
+  #aside.collapsed #handleLabel {display:block;font-size:13px;max-width:90vw;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-weight:600}
+  #app #aside.tall {height:77%}
+  #app #aside.readingPlace:not(.tall):not(.collapsed) {height:min(47%,354px)}
+  #app #aside.readingPlace.tourOn:not(.tall):not(.collapsed) {height:min(55%,415px)}
+  #app #aside.readingPair:not(.tall):not(.collapsed) {height:min(57%,460px)}
+  #app #aside.startView:not(.tall):not(.collapsed) {height:164px}
+  #aside.startView:not(.tall) #content>:not(.areaWelcome) {display:none}
+  #aside.startView:not(.tall) #content {padding:0}
+  #aside.startView:not(.tall) .areaWelcome {display:block;padding:0 17px 8px;color:var(--ink);position:relative}
+  .areaWelcome .welcomeLine,.areaWelcome>p,#content .detailtitle>h2,#content .detailtitle>p {touch-action:none;user-select:none}
+  .areaWelcome .welcomeLine {height:34px;display:flex;align-items:center}
+  #content .areaWelcome h2 {font:600 24px/1.15 Georgia,"Songti SC",serif;color:var(--ink);letter-spacing:0}
+  .areaWelcome .welcomeLine>span {position:absolute;right:17px;top:-8px;width:77px}
+  #content .areaWelcome p {font-size:13px;color:#475f70;line-height:1.45;margin:9px 0 13px}
+  .areaActions {display:grid;grid-template-columns:1.08fr 1fr;gap:10px}
+  .areaActions button {white-space:nowrap;padding:7px;min-height:45px;border-radius:12px}
+  .areaWelcome:lang(en) .areaActions button {font-size:13px;gap:5px}
+  #app #aside.startView:lang(en):not(.tall):not(.collapsed) {height:181px}
+  #content .around #nearRead {display:block;font-size:16px;color:#173956}
+  #content .around .fullNearby {display:none}
+  #content .around>.row:first-child {flex-wrap:wrap;gap:3px 6px}
+  #content .around>.row:first-child small {font-size:11.5px;color:#486174}
+  #content .around #category {margin:6px 0 1px;min-height:38px;font-size:16px}
+  #content .detailtitle .topline button {min-height:38px}
+  #content .detailtitle .fav {width:42px;min-width:42px}
+  #content .detailtitle .topline {margin-bottom:4px}
+  #content .detailtitle {padding-top:0}
+  #content .around .scopeCaption,#content .riskNote {font-size:12px}
+  #more:has(.placeShelf,.myShelf,.introHelp) {position:fixed;inset:auto 0 0;margin:0;max-width:100vw;width:100%;max-height:85dvh;border-radius:22px 22px 0 0;border-bottom:0;padding-bottom:env(safe-area-inset-bottom);overscroll-behavior:contain}
+  #more:has(.placeShelf,.myShelf,.introHelp) .head {padding:14px 17px}
+  #more:has(.placeShelf,.myShelf,.introHelp) .head h2 {font-size:22px}
+  #more:has(.placeShelf,.myShelf,.introHelp) #close {min-height:40px}
+  #more:has(.placeShelf,.myShelf,.introHelp)::backdrop {background:#0d294344;backdrop-filter:blur(2px)}
+}
+@media (max-width:370px) {
+  header {gap:3px;padding-inline:5px}
+  #app #aside.startView:not(.tall) .areaWelcome {padding-inline:13px}
+  .areaWelcome .welcomeLine>span {right:12px;width:62px;top:-2px}
+  #content .areaWelcome h2 {font-size:21px}
+  .areaActions {gap:7px}
+  .areaActions button,.areaWelcome:lang(en) .areaActions button {padding:6px 3px;gap:4px;font-size:12px}
+  #content .areaWelcome p {font-size:12px}
+  #app #aside.startView:not(.tall):not(.collapsed) {height:175px}
+  .areaWelcome:lang(en) .welcomeLine>span {width:56px}
+  .miniPrint {width:56px}
+  .shelfRow {gap:10px}
+  #content .around #nearRead {font-size:14px}
+}
+@media(max-width:760px) and (max-height:480px) {
+  #app #aside.startView:not(.tall):not(.collapsed),#app #aside.startView:lang(en):not(.tall):not(.collapsed) {height:130px;max-height:53%}
+  .areaWelcome .welcomeLine>span {display:none}
+  #content .areaWelcome .welcomeLine {height:23px}
+  #content .areaWelcome h2 {font-size:19px}
+  #content .areaWelcome p {margin:4px 0 6px}
+  .areaActions button {min-height:35px}
+}

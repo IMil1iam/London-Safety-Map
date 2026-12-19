@@ -225,7 +225,7 @@ const labelType = k => ({
 })[k] || L('地点', 'Place');
 const monShort = m => mon(m),
   ptName = p => p.kind === 'point' ? p.y.toFixed(5) + ', ' + p.x.toFixed(5) : p.n;
-const kindName = p => p.kind === 'point' ? labelType('point') : ptName(p);
+const kindName = p => p.kind === 'point' ? (p.n==='GPS'?L('定位点','Location pin'):labelType('point')) : ptName(p);
 
 function locationTitle(p) {
   let n = ptName(p);
@@ -419,6 +419,7 @@ const isSaved = p => saved.some(x => same(p, x));
 
 function modifySaved(p) {
   const remove = isSaved(p);
+  if(remove && selected && same(p,selected))savedBrowse=false;
   saved = remove ? saved.filter(x => !same(x, p)) : [toKnown(p), ...saved];
   savedOK = keep(savedKey, JSON.stringify(saved.map(({
     n,
@@ -440,12 +441,152 @@ const starButton = p => '<button class="fav ' + (isSaved(p) ? 'on' : '') + '" da
     'Remove from saved') : L('收藏此处', 'Save this place')) + '" aria-pressed="' + isSaved(p) + '">' + (isSaved(p) ? '★' : '☆') +
   '</button>';
 
-function saveList() {
-  let t = saved.map((p, i) => '<div class="savedrow">' + btn('<strong>' + esc(ptName(p)) + '</strong><small>' + labelType(p.kind) +
-    '</small>', 'favgo' + i, 'grow') + btn(L('移除', 'Remove'), 'favremove' + i, 'subtle') + '</div>').join('');
-  openDialog(L('收藏地点', 'Saved places'), '<section>' + (t || '<p>' + L('点开地点旁的 ☆，常去的地方就会出现在这里。',
-    'Select ☆ on a place to keep it here.') + '</p>') + '<p class="muted">' + (savedOK ? L('保存在当前浏览器。',
-    'Stored in this browser.') : L('仅本次打开有效。', 'Available for this session.')) + '</p></section>')
+let savedPick=false;
+// Shortcuts use the existing map state. Only the person using this device can opt in to location.
+const pinGlyph='<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/>';
+const gpsGlyph='<path d="M3 11 21 3l-8 18-2-8Z"/>';
+const compassGlyph='<circle cx="12" cy="12" r="9"/><path d="m15.8 8.2-2.4 5.2-5.2 2.4 2.4-5.2Z"/>';
+const starGlyph='<path d="m12 2 3.05 6.4 7 .94-5.1 5.02 1.26 7L12 18l-6.23 3.36 1.25-7L2 9.34l7-.94Z"/>';
+const filterGlyph='<path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/>';
+let locationTicket=0, locating=false, savedBrowse=false;
+function drawNavigation(){
+  const bar=document.querySelector('nav');
+  const items=[['map',navIcons[0],L('地图','Map')],['discover',compassGlyph,L('探索','Explore')],['routes',navIcons[3],L('路线','Routes')]];
+  bar.setAttribute('aria-label',L('主导航','Main navigation'));
+  items.forEach(([key,shape,name])=>{
+    const el=key==='discover'?$('discover'):bar.querySelector('[data-tab="'+key+'"]');
+    el.innerHTML=icon(shape,21)+'<span>'+name+'</span>';
+  });
+  const savedBtn=$('saved');
+  savedBtn.classList.toggle('has',!!saved.length);
+  const name=L('我的伦敦','My London');
+  savedBtn.setAttribute('aria-label',name+' · '+saved.length);
+  savedBtn.title=name;
+  savedBtn.innerHTML=icon(starGlyph,21)+'<span>'+name+'</span>'
+}
+function drawContext(){
+  const browsing=tab==='places'||tab==='parks'||!!journeyForPlace()||
+    (tab==='detail'&&!marked&&['places','parks'].includes(detailsReturn));
+  const key=tab==='routes'?'routes':compact()&&savedBrowse&&tab==='detail'&&!marked?'saved':browsing?'discover':'map';
+  const bar=document.querySelector('nav');
+  for(const b of bar.querySelectorAll('button')){
+    const active=(b.dataset.tab||b.id)===key;
+    b.classList.toggle('active',active);
+    if(active)b.setAttribute('aria-current','page');
+    else b.removeAttribute('aria-current')
+  }
+  $('aside').classList.toggle('startView',tab==='map'&&!st.choro&&st.area<0);
+  $('handleLabel').textContent=tab==='detail'&&!marked?kindName(selected):tab==='map'?metric()+' · '+rangeLabel():
+    tab==='routes'?L('路线','Routes'):tab==='places'?L('攀岩馆','Climbing gyms'):tab==='parks'?L('公园','Parks'):L('地点对比','Compare places');
+}
+function miniHome(){
+  return '<div class="areaWelcome"><div class="welcomeLine"><h2>'+L('想了解哪个街区？','Where in London?')+'</h2>'+
+    '<button class="readGuide" data-a="howTo" aria-label="'+L('如何看这张地图','How to read the map')+'">'+icon('<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.55 2.55 0 1 1 4.1 2.07c-1.25.91-1.6 1.15-1.6 2.35M12 16.6v.1"/>',18)+'</button><span>'+busPrint()+'</span></div>'+
+    '<p>'+L('搜完整邮编或点地图，查看 '+radiusText(radius)+'内的警方记录。','Search a postcode or tap the map for police reports within '+radiusText(radius)+'.')+'</p>'+
+    '<div class="areaActions">'+btn(icon(gpsGlyph,18)+L('使用我的位置','Use my location'),'locateNow','findMe')+
+    btn(icon(filterGlyph,18)+L('统计与筛选','Stats & filters'),'showStats','openStats')+'</div></div>'
+}
+function discoverPlaces(){
+  const items=[
+    ['browseFolio','tower',L('地标漫游','Landmark tours'),L('24 处地标，逐站看周边记录','Compare the areas around 24 landmarks')],
+    ['places','climb',L('攀岩馆','Climbing gyms'),L('按品牌找馆，查看场馆周边','Find gyms by brand and check nearby reports')],
+    ['parks','hyde',L('公园与花园','Parks & gardens'),L('查找公园，了解周边街道','Explore parks and the streets around them')]
+  ];
+  const climb='<svg viewBox="0 0 96 72" aria-hidden="true" fill="none" stroke="#173956" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8"><path fill="#f7d6a0" d="m7 63 12-50 35-6 22 10 13 46Z"/><path fill="#d5744f" d="M54 7 36 36 49 63H7l12-50Z"/><path fill="#98bec2" d="m76 17-16 25 11 21h18Z"/><path d="m18 16 18 20 23 6M7 63h82"/><path d="m28 19 5-2 5 3-5 3-5-1Zm25 11 6-5 4 4-5 4-5 1Z" fill="#368c83"/><path d="m69 49 6-2 3 5-6 1Zm-42 1 4-5 7 1-3 6-5 2Z" fill="#ffdb82"/><circle cx="49" cy="33" r="4.1" fill="#fff0cf"/><path d="m46 38 9-8 2-5m-10 13-8-3-6-14m14 16 4 10 11 2 7-1m-18-1-11 4-7-2" stroke-width="3.8"/><path d="m46 37 4 8" stroke="#d75538" stroke-width="5.3"/><path d="M4 64h88m-76 4h54"/></svg>';
+  const rows=items.map(([a,k,title,body])=>{
+    const art=k==='climb'?climb:folio.find(d=>d.key===k).art;
+    return '<button class="shelfRow" '+(a==='browseFolio'?'data-a="showTours"':'data-tab="'+a+'"')+'><span class="miniPrint">'+art+
+      '</span><span><b>'+title+'</b><small>'+body+'</small></span>'+inkArrow(false)+'</button>'
+  }).join('');
+  openDialog(L('探索伦敦','Explore London'),'<section class="placeShelf">'+rows+
+    (draft?'':btn(compareIcon+L('对比任意两个地点','Compare two places'),'startTwo','fullAction'))+'</section>')
+}
+function guide(){
+  openDialog(L('如何看这张地图','Reading the map'),'<section class="introHelp">'+
+    '<h3>'+L('先找一个地点','Start with a place')+'</h3><p>'+L('输入完整的伦敦邮编、搜索地名，或直接点地图。选中车站时，圆心在车站。想看住处附近，建议用完整邮编或点选街道。','Search a full London postcode or place name, or tap a street. Selecting a station centres the circle on the station. A full postcode is usually a better starting point for your neighbourhood.')+'</p>'+
+    '<h3>'+L('再看范围与时间','Check the distance and dates')+'</h3><p>'+L('颜色越深，所选时段内该类记录越密集。拖动半径，查看 250 米到 1 公里内的记录。人流和报案情况会影响数字，不能据此判断个人风险。','Darker shading means more reports of the selected type in that period. Drag the radius from 250 m to 1 km. Footfall and reporting affect the totals. They cannot predict personal risk.')+'</p>'+
+    '<h3>'+L('保存常用地点','Keep your places handy')+'</h3><p>'+L('点地点旁的星标，把它加入「我的伦敦」。收藏留在此浏览器中。用「探索」找地标、攀岩馆和公园，或用「路线」查行程。','Tap the star to save a place to My London in this browser. Explore lists landmarks, climbing gyms and parks. Routes helps plan a journey.')+'</p>'+
+    '<p>'+L('只有点「使用我的位置」才会请求定位。位置不会自动收藏。在线底图会请求所查看区域的地图。','Location is requested only when you choose Use my location. It is never saved automatically. Online map tiles reveal the area being viewed to the map provider.')+'</p>'+
+    btn(L('查看数据来源','Data sources'),'showSources','fullAction')+'</section>')
+}
+function londonCollection(){
+  const guideText=L('点地点旁的星标，就能在这里快速查看，也能在收藏之间切换。','Star a place to keep it here and switch between your saved places.');
+  const rows=saved.map((p,i)=>{
+    const mark=folio.find(d=>same(d.p,p));
+    const pic=mark?mark.art:emblem(p)||icon(pinGlyph,23);
+    return '<div class="savedrow">'+btn('<span class="savedPic">'+pic+'</span><span><strong>'+esc(ptName(p))+'</strong><small>'+labelType(p.kind)+'</small></span>','favgo'+i,'openSaved')+
+      btn(L('移除','Remove'),'favremove'+i,'subtle')+'</div>'
+  }).join('');
+  openDialog(L('我的伦敦','My London'),'<section class="myShelf">'+(rows||'<div class="welcomeLine"><span>'+busPrint()+'</span></div><p>'+guideText+'</p>')+
+    (saved.length>=2&&!draft&&editEnd<0&&tab!=='routes'?btn(compareIcon+L('对比收藏地点','Compare saved places'),'savedPair','fullAction'):'')+
+    btn(icon(pinGlyph,17)+L('搜索地点或邮编','Find a place or postcode'),'findSaved','fullAction secondaryFind')+
+    '<p class="muted">'+(savedOK?L('收藏仅保存在这台设备的当前浏览器中。','Saved only in this browser on this device.'):L('本次打开期间可用。','Available for this session only.'))+'</p></section>')
+}
+function savedControls(p){
+  if(!savedBrowse||saved.length<2||!isSaved(p))return '';
+  const i=saved.findIndex(q=>same(q,p));
+  return '<div class="savedFlip">'+'<button class="flipSaved" data-a="previousSaved" aria-label="'+L('上一个收藏','Previous saved place')+'">'+inkArrow(true)+'</button>'+
+    btn(L('我的伦敦','My London')+' · '+(i+1)+' / '+saved.length,'showSaved','flipLabel')+
+    '<button class="flipSaved" data-a="nextSaved" aria-label="'+L('下一个收藏','Next saved place')+'">'+inkArrow(false)+'</button>'+'</div>'
+}
+function geoState(busy){
+  locating=busy;
+  for(const b of document.querySelectorAll('[data-a="locateNow"]')){
+    b.disabled=busy;
+    b.innerHTML=icon(gpsGlyph,18)+(busy?L('正在定位…','Locating…'):L('使用我的位置','Use my location'))
+  }
+}
+function cancelGeo(){
+  if(!locating)return;
+  locationTicket++;geoState(false)
+}
+function locateOnce(){
+  if(locating||tab!=='map'||draft)return;
+  dismissSearch();$('q').blur();
+  const id=++locationTicket;
+  const fail=()=>{if(id!==locationTicket)return;geoState(false);toast(L('无法定位。可输入完整邮编或点地图选位置。','Location unavailable. Enter a full postcode or tap the map.'))};
+  if(!navigator.geolocation||!window.isSecureContext)return fail();
+  geoState(true);
+  try{
+    navigator.geolocation.getCurrentPosition(({coords})=>{
+      if(id!==locationTicket)return;
+      geoState(false);
+      const p={kind:'point',n:'GPS',x:coords.longitude,y:coords.latitude,accuracy:Math.round(coords.accuracy)};
+      if(!Number.isFinite(p.x)||!Number.isFinite(p.y)||!coverage(p).inside){
+        toast(L('当前位置在覆盖范围外，请输入伦敦邮编。','Outside Greater London. Try a London postcode.'));return
+      }
+      st.circles=true;$('q').value='';
+      selectPlace(p)
+    },fail,{timeout:10000,maximumAge:0,enableHighAccuracy:false})
+  }catch{fail()}
+}
+function mobileAction(a){
+  if(a==='locateNow'){locateOnce();return true}
+  if(a==='showStats'){dismissSearch();$('q').blur();snap(2);$('content').scrollTop=0;return true}
+  if(a==='howTo'){dismissSearch();$('q').blur();guide();return true}
+  if(a==='showSources'){info();return true}
+  if(a==='showTours'){browseFolio();return true}
+  if(a==='showSaved'){$('saved').click();return true}
+  if(a==='findSaved'){
+    $('more').close();$('q').value='';$('q').focus();localSearch();return true
+  }
+  if(a==='savedPair'||a==='startTwo'){
+    $('more').close();
+    beginPair(null,a==='savedPair');
+    return true
+  }
+  if(a==='previousSaved'||a==='nextSaved'){
+    const i=saved.findIndex(p=>same(p,selected));
+    if(i>=0)goSaved((i+(a==='nextSaved'?1:-1)+saved.length)%saved.length);
+    return true
+  }
+  if(a==='hidePrints'){$('more').close();atlasAction('toggleArt');return true}
+  return false
+}
+function goSaved(i){
+  const p=saved[i];if(!p)return;
+  if(editEnd>=0)return chooseResult(p);
+  selectPlace(p,true,null,true)
 }
 
 const navIcons = [
@@ -472,7 +613,6 @@ function updateHeader() {
     base: text.base,
     close: text.close,
     language: L('Switch to English', '切换至中文'),
-    saved: L('收藏地点', 'Saved places') + ' · ' + saved.length,
     handle: L('调整面板高度', 'Resize panel'),
     q: L('地点搜索', 'Search places'),
     go: L('搜索', 'Search'),
@@ -488,16 +628,11 @@ function updateHeader() {
     $(id).setAttribute('aria-label', al[id]);
     if (!['q', 'cv'].includes(id)) $(id).title = al[id]
   }
-  $('saved').classList.toggle('has', saved.length > 0);
-  $('saved').textContent = saved.length ? '★' : '☆';
   $('about').innerHTML = icon('<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.3"/>',21) + '<span>' + L('来源','Sources') + '</span>';
   $('go').innerHTML = icon('<path d="M4 12h16m-6-6 6 6-6 6"/>',19);
   $('center').innerHTML = icon('<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>',19);
   $('home').innerHTML = icon('<path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/>',18);
-  let nav = document.querySelector('nav');
-  nav.setAttribute('aria-label', L('主要功能', 'Explore'));
-  let t = L(['地图', '攀岩馆', '公园', '路线'], ['Map', 'Gyms', 'Parks', 'Routes']);
-  document.querySelectorAll('nav button').forEach((b, i) => b.innerHTML = icon(navIcons[i],17) + '<span>' + t[i] + '</span>');
+  drawNavigation();
   inputHint()
 }
 
@@ -540,6 +675,7 @@ function viewState() {
     z,
     area: st.area,
     tab,
+    panel: dock,
     scroll: $('content').scrollTop
   }
 }
@@ -552,6 +688,7 @@ function restoreView(v) {
   z = v.z;
   st.area = v.area;
   tab = v.tab;
+  if(compact())snap(v.panel ?? 1);
   recalc();
   sidebar();
   $('content').scrollTop = v.scroll;
@@ -715,7 +852,8 @@ function editingPair(i) {
   openPicker()
 }
 
-function beginPair(initial = null) {
+function beginPair(initial = null, onlySaved = false) {
+  savedPick=onlySaved;
   leaveLens();
   usePreviewMonth();
   if (st.choro) {
@@ -748,10 +886,11 @@ function openPicker() {
   tab = 'pick';
   snap(1);
   sidebar();
-  if (!compact()) $('q').focus?.()
+  if (!compact() && !savedPick) $('q').focus?.()
 }
 
 function clearPair() {
+  savedPick=false;
   draft = null;
   marked = null;
   pairReturn = null;
@@ -815,6 +954,7 @@ function endPair() {
   Y = v.Y;
   z = v.z;
   tab = v.tab;
+  if(compact())snap(v.panel ?? 1);
   focus = origin.focus;
   st.area = v.area;
   recalc();
@@ -838,10 +978,11 @@ function promptPair() {
 }
 
 function fromGyms() {
-  return !!draft && (pairReturn?.view.tab === 'places' || pairReturn?.place?.kind === 'gym')
+  return !savedPick && !!draft && (pairReturn?.view.tab === 'places' || pairReturn?.place?.kind === 'gym')
 }
 
 function suggestions() {
+  if(savedPick)return saved.filter(p=>!draft.some(q=>same(q,p)));
   if (fromGyms()) {
     const src = gymAZ();
     return src.filter(p => !draft.some(x => same(p, x)))
@@ -865,7 +1006,7 @@ function pickPanel() {
   return '<section class="picking"><div class="topline"><h2>' + L('地点对比', 'Compare places') + '</h2>' + btn(L('取消', 'Cancel'),
       'cancelpick', 'subtle') + '</div>' + draft.map(place).join('') +
     '<div class="hint" role="status">' + L('用顶部搜索框查找，也可以直接点地图。', 'Search above or tap the map.') +
-    '</div></section><section class="choices"><h3>' + (fromGyms() ? L('攀岩馆', 'Climbing gyms') : L('地图中心附近',
+    '</div></section><section class="choices"><h3>' + (savedPick ? L('我的伦敦','My London') : fromGyms() ? L('攀岩馆', 'Climbing gyms') : L('地图中心附近',
     'Near the map centre')) + '</h3>' + list.map((p, i) => btn('<span>' + esc(locationTitle(p)) + '</span><small>' + (isSaved(p) ?
       '★ ' : '') + esc(fromGyms() ? p.area : labelType(p.kind)) + '</small>', 'suggest' + i, 'quickpick')).join('') + '</section>'
 }
@@ -950,6 +1091,7 @@ function setRadius(n) {
   $('radiusRead').textContent = radiusText(radius);
   if(journey)updateTrailCounts();
   const c = sampleRadii(), j = distances.indexOf(radius);
+  if($('nearRead')) $('nearRead').textContent=radiusText(radius)+L('内 · ',' · ')+fmt(c.counts[0][j])+L(' 起',c.counts[0][j]===1?' report':' reports');
   const spoken = [radiusText(radius)];
   c.counts.forEach((row,i) => {
     const amount = fmt(row[j]);
@@ -2257,9 +2399,16 @@ function placeEdition(p) {
     '<span class="edImage">'+d.art+'</span></div>'+travelNote(d,t)
 }
 function arrangeNav() {
-  const n = document.querySelector('nav');
-  if (compact() && n.parentNode !== $('aside')) $('aside').insertBefore(n,$('content'));
-  else if (!compact() && n.parentNode !== document.querySelector('header')) document.querySelector('header').insertBefore(n,document.querySelector('.topactions'))
+  const n=document.querySelector('nav'), top=document.querySelector('.topactions');
+  if(compact()){
+    if(n.parentNode!==$('app'))$('app').append(n);
+    if($('saved').parentNode!==n)n.append($('saved'))
+  }else{
+    if(n.parentNode!==top.parentNode)top.parentNode.insertBefore(n,top);
+    if($('saved').parentNode!==top)top.prepend($('saved'));
+    $('saved').classList.remove('active');
+    $('saved').removeAttribute('aria-current')
+  }
 }
 function drawFolioControls(){
   const graphics = '<path d="m2.5 8 9.5-5 9.5 5-9.5 5zM3 12l9 5 9-5M3 16l9 5 9-5"/>';
@@ -3042,6 +3191,8 @@ function paint() {
   let rect = [],
     hit = [],
     names = tab === 'routes' ? pair.filter(Boolean).map(p => p.n) : [];
+  // Keep street-level pins out of the opening illustration on narrow screens.
+  const showLocalPins = !compact() || tab!=='map' || st.area>=0 || !artwork || st.grid || z>=13.6;
   let markers = [];
   if (tab === 'places' || (tab === 'pick' && fromGyms())) {
     markers = (tab==='places'?visibleGyms():venues).slice();
@@ -3056,8 +3207,8 @@ function paint() {
     const gymLayer = tab === 'detail' && selected.kind === 'gym';
     const parkLayer = tab === 'detail' && selected.kind === 'park';
     const list = venues;
-    if ((gymLayer || st.markers) && !parkLayer) markers.push(...list);
-    if ((parkLayer || st.parks) && !gymLayer) markers.push(...parks);
+    if ((gymLayer || st.markers && showLocalPins) && !parkLayer) markers.push(...list);
+    if ((parkLayer || st.parks && showLocalPins) && !gymLayer) markers.push(...parks);
     if (!gymLayer && !parkLayer && st.stations) markers.push(...P.filter(p => p.kind === 'station' && z >= ((tab==='map' && artwork && st.area<0) ? Math.max(13.8,atlasZoom()+.33) : 12.65)));
     const first = focus ? selected : tab === 'pick' && draft ? draft[1 - editing] : null;
     if (first) markers = [first, ...markers.filter(p => !same(p, first))]
@@ -3237,7 +3388,7 @@ function paint() {
   let keys = '<div class="keys">' + (st.markers ? '<span><i class="symbolkey"></i>' + L('攀岩馆', 'Gyms') + '</span>' : '') + (st
     .parks ? '<span><i class="plant"></i>' + L('公园', 'Parks') + '</span>' : '') + (st.stations && z >= ((tab==='map' && artwork && st.area<0) ? Math.max(13.8,atlasZoom()+.33) : 12.65) ?
     '<span><i class="symbolkey s"></i>' + L('车站', 'Stations') + '</span>' : '') + '</div>';
-  if (tab === 'detail' && marked) keys = '';
+  if (!showLocalPins || tab === 'detail' && marked) keys = '';
   else if (tab === 'detail' && ['gym', 'park'].includes(selected.kind)) keys = '';
   let lg = st.heat && st.opacity > 0 ? '<div class="row space"><b>' + metric() + '</b><small>' + (st.grid ? L('250 米网格',
       '250 m grid') : L('记录密度', 'Density')) + '</small></div><div class="ramp"></div><div class="row space muted"><span>' + L('少',
@@ -3287,9 +3438,14 @@ function pos(e) {
 }
 let pointers = new Map(),
   moved = false,
-  startPos, prevGap = 0;
+  startPos;
 cv.onpointerdown = e => {
   if (e.button !== 0) return;
+  if(editEnd<0 && $('results').childElementCount){
+    const typing=!!$('q').value.trim();
+    dismissSearch();$('q').blur();
+    if(typing)return
+  }
   stopFlight();
   hoverArt(null);
   cv.setPointerCapture(e.pointerId);
@@ -3303,8 +3459,7 @@ cv.onpointerdown = e => {
   if (ringDrag) return;
   pointers.set(e.pointerId, pos(e));
   startPos = pos(e);
-  moved = pointers.size > 1;
-  prevGap = 0
+  moved = pointers.size > 1
 };
 cv.onpointermove = e => {
   let q = pos(e),
@@ -3319,12 +3474,18 @@ cv.onpointermove = e => {
     cv.style.cursor = hotInk!==null ? 'pointer' : ringGrip(q) ? 'ew-resize' : st.choro || pins.some(t => Math.hypot(q[0] - t.x, q[1] - t.y) < t.r + 5) ? 'pointer' : 'grab';
     return
   }
-  if (Math.hypot(q[0] - startPos[0], q[1] - startPos[1]) > 4) moved = true;
+  if (Math.hypot(q[0] - startPos[0], q[1] - startPos[1]) > (e.pointerType==='touch'?7:4)) moved = true;
   pointers.set(e.pointerId, q);
   if (pointers.size === 2) {
-    let [a, b] = [...pointers.values()], gap = Math.hypot(a[0] - b[0], a[1] - b[1]);
-    if (prevGap && gap) zoomAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.log2(gap / prevGap));
-    prevGap = gap
+    // Keep both the scale and the map point between the fingers in sync.
+    const [a,b]=pointers.values(), other=a===q?b:a;
+    const before=Math.hypot(p[0]-other[0],p[1]-other[1]);
+    const after=Math.hypot(q[0]-other[0],q[1]-other[1]);
+    X -= (q[0]-p[0])/(512*2**z);
+    Y -= (q[1]-p[1])/(512*2**z);
+    zoomAt((a[0]+b[0])/2,(a[1]+b[1])/2,before>1 && after>1 ? Math.log2(after/before) : 0);
+    X=Math.min(mx(.4),Math.max(mx(-.58),X));
+    Y=Math.max(my(51.77),Math.min(my(51.2),Y))
   } else if (moved) {
     X -= (q[0] - p[0]) / (256 * 2 ** z);
     Y -= (q[1] - p[1]) / (256 * 2 ** z);
@@ -3506,7 +3667,7 @@ function mapPanel() {
   if (ch) s += '<p>' + (st.area >= 0 && v !== null ? L('每平方公里月均 ', 'Monthly average per km² · ') + '<b>' + density(st.area).toFixed(
     2) + '</b>' : L('颜色越深，每平方公里月均案件越多。', 'Darker areas have more reports per km² per month.')) + '</p>';
   else s += damageNote() + '<div class="homecompare">' + compareButton() + (st.area<0 ?
-    btn(icon(platesIcon,17)+'<span>'+L('地标漫游','Explore')+'</span><small>'+folio.length+'</small>','browseFolio','browseBook'):'') + '</div>';
+    btn(icon(platesIcon,17)+'<span>'+L('地标漫游','Tours')+'</span><small>'+folio.length+'</small>','browseFolio','browseBook'):'') + '</div>';
   s += '</div><label for="category" class="label">' + L('查看类别', 'Category') + '</label>' + categoryPicker();
   if (ch) s += '<div class="hint">' + L('以暴力或威胁夺取个人财物。点选行政区查看数字。',
     'Taking personal property by force or threat. Select a borough for counts.') + '</div>';
@@ -3517,7 +3678,7 @@ function mapPanel() {
     '<span>'+L('图层与详细统计','Layers and statistics')+'</span></summary><section class="layersbox"><div class="row space"><h3 style="margin:0">' + L('地图显示', 'Map layers') + '</h3>' + (ch ? '' :
     checks('heat', L('案件分布', 'Reports'))) + '</div>';
   if (!ch) s += '<div class="markerbar">' + checks('markers', L('攀岩馆', 'Gyms')) + checks('parks', L('公园', 'Parks')) + checks(
-    'stations', L('交通站点', 'Stations')) + '</div>';
+    'stations', L('交通站点', 'Stations')) + '</div><small class="pinZoomHint">'+L('放大地图可查看附近的地点标记。','Zoom in to see nearby place markers.')+'</small>';
   if (st.heat) s += '<div class="opacityline"><label for="opacity">' + L('不透明度', 'Opacity') +
     '</label><div class="slider"><input id="opacity" type="range" min="0" max="100" step="1" aria-valuetext="' + st.opacity +
     '%" value="' + st.opacity + '"><span aria-hidden="true" class="rangebar" style="--pct:' + st.opacity +
@@ -3546,7 +3707,7 @@ function usePreviewMonth() {
   st.followLatest = false;
   recalc()
 }
-function selectPlace(p, fly = true, chapter = null) {
+function selectPlace(p, fly = true, chapter = null, fromSaved = false) {
   stopFlight();leaveLens();
   if (tab === 'routes' && (editEnd >= 0 || !readyPair())) {
     let j = editEnd >= 0 ? editEnd : pair[0] ? 1 : 0;
@@ -3558,6 +3719,8 @@ function selectPlace(p, fly = true, chapter = null) {
     return
   }
   if (draft) return acceptPoint(p);
+  if(p.kind==='point')$('q').value='';
+  else $('q').value=p.n;
   usePreviewMonth();
   if (marked) {
     clearPair();
@@ -3576,6 +3739,7 @@ function selectPlace(p, fly = true, chapter = null) {
   street();
   cancelRequest();
   mixRadius = 0;
+  savedBrowse=fromSaved;
   selected = toKnown(p);
   journey=chapter;
   focus = true;
@@ -3629,6 +3793,7 @@ function setTab(t) {
     return
   }
   if (t === 'map' && tab !== 'map') {
+    $('q').value='';
     focus = false;
     priorView = null
   }
@@ -3663,21 +3828,24 @@ function detailsPanel() {
     idx = st.cat,
     park = p.kind === 'park',
     prior = canCompare();
-  let address = park ? p.addr : p.addr || labelType(p.kind) + ' · ' + p.y.toFixed(5) + ' , ' + p.x.toFixed(5);
+  const address = p.kind==='station' ? L('车站周边','Station area')+(p.addr?' · '+p.addr:'') :
+    p.kind==='point' && p.n==='GPS' ? (p.accuracy ? L('定位精度约 '+p.accuracy+' 米','Location accuracy about '+p.accuracy+' m') : L('已保存的定位点','Saved location pin')) :
+    p.kind==='area'||p.kind==='postcode' ? labelType(p.kind) : p.addr || labelType(p.kind) + ' · ' + p.y.toFixed(5) + ' , ' + p.x.toFixed(5);
   let s = '<section class="detailtitle"><div class="topline">' + btn('‹ ' + ({
       places: L('攀岩馆', 'Gyms'),
       parks: L('公园', 'Parks'),
       map: L('地图', 'Map'),
       routes: L('路线', 'Routes')
-    } [detailsReturn] || L('地图', 'Map')), 'back', 'subtle') + (journeyForPlace()?btn(L('换一组','All tours'),'browseFolio','allTours'):'') + starButton(p) + '</div>' +
+    } [detailsReturn] || L('地图', 'Map')), 'back', 'subtle') + (journeyForPlace()?btn(L('换一组','All tours'),'browseFolio','allTours'):'') + starButton(p) + '</div>' + savedControls(p) +
     (placeEdition(p) || directoryHeading(p,address) || '<h2>' + esc(kindName(p)) + '</h2><p class="muted">' + esc(address) + '</p>') + '</section>';
   const note = radiusNote(p);
   if (note) s += '<div class="basis">' + note + '</div>';
-  s += '<section class="around"><div class="row space"><strong>' + (journeyForPlace()?'<span class="tourLabel">'+L('周边记录','Nearby reports')+'</span><span id="tourReadout"></span>':L('周边记录', 'Nearby reports')) + '</strong><small>' + rangeLabel() +
+  s += '<section class="around"><div class="row space"><strong>' + (journeyForPlace()?'<span class="tourLabel">'+L('周边记录','Nearby reports')+'</span><span id="tourReadout"></span>':'<span class="fullNearby">'+L('周边记录','Nearby reports')+'</span><span id="nearRead"></span>') + '</strong><small>' + rangeLabel() +
     '</small></div>' + categoryPicker(false);
+  s += '<p class="scopeCaption">'+areaCaption(p)+'</p><p class="riskNote">'+L('人流和报案情况会影响记录数，不能据此判断个人风险。','Footfall and reporting affect counts. They cannot predict personal risk.')+'</p>';
   s += damageNote() + radiusView();
   s += '<div class="row space compareline">' + compareButton('mark') + checks('circles', L('显示范围', 'Show rings')) +
-    '</div><p class="scopeCaption">' + areaCaption(p) + '</p><details class="benchmarks"><summary>' + L('500 米和 1 公里对照','500 m and 1 km comparison') + '</summary><div class="metrics">' + v.map((x, j) => '<div><small>' + L(['500 米内', '1 公里内'][j], ['Within 500 m', 'Within 1 km'][j]) +
+    '</div><details class="benchmarks"><summary>' + L('500 米和 1 公里对照','500 m and 1 km comparison') + '</summary><div class="metrics">' + v.map((x, j) => '<div><small>' + L(['500 米内', '1 公里内'][j], ['Within 500 m', 'Within 1 km'][j]) +
       (j ? '<span class="included">' + L('含 500 米','incl. 500 m') + '</span>' : '') + '</small><div class="num">' + fmt(x[idx]) + L('<span class="amount">起</span>', '') + '</div>' + trend(x[idx], prior ? countAt(
         p, true)[j][idx] : null) + '</div>').join('') + '</div></details></section>';
   s += '<section class="travelshort"><div class="follow">' + btn(L('从这里出发', 'Start here'), 'origin', 'secondary') + btn(L('去这里',
@@ -3720,6 +3888,11 @@ function openDialog(t, body) {
   $('more').scrollTop = 0
 }
 $('close').onclick = () => $('more').close();
+$('more').addEventListener('click',e=>{
+  if(e.target!==$('more'))return;
+  const r=$('more').getBoundingClientRect();
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$('more').close()
+});
 
 function sidebar(preserve = false) {
   directoryFocus=null;
@@ -3729,7 +3902,7 @@ function sidebar(preserve = false) {
   clearPreview();
   $('map').dataset.view = tab;
   $('exploreCentre').innerHTML = icon('<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/>',18) +
-    '<span>'+L('探索周边','Explore nearby')+'</span>';
+    '<span>'+L('拖图查周边','Scan nearby')+'</span>';
   $('map').classList.toggle('comparing', !!marked && tab === 'detail');
   $('map').classList.toggle('citymap', tab === 'map' && !st.choro && st.area < 0);
   $('map').classList.toggle('noInk',st.grid);
@@ -3737,14 +3910,9 @@ function sidebar(preserve = false) {
   $('aside').classList.toggle('readingPlace', tab === 'detail' && !marked);
   $('aside').classList.toggle('readingPair', tab === 'detail' && !!marked);
   let prev = $('content').scrollTop;
-  let current = tab === 'pick' && fromGyms() ? 'places' : tab === 'pick' || (tab === 'detail' && marked) ? 'map' : tab ===
-    'detail' ? (journeyForPlace()?'map':selected.kind === 'gym' ? 'places' : selected.kind === 'park' ? 'parks' : 'map') : tab;
-  document.querySelectorAll('nav button').forEach(b => {
-    b.classList.toggle('active', b.dataset.tab === current);
-    b.setAttribute('aria-pressed', b.dataset.tab === current)
-  });
+  drawContext();
   let s = '';
-  if (tab === 'map') s = mapPanel();
+  if (tab === 'map') s = (!st.choro && st.area<0 ? miniHome() : '') + mapPanel();
   else if (tab === 'pick') s = pickPanel();
   else if (tab === 'parks') s = parkList();
   else if (tab === 'places') s = gymsPanel();
@@ -3811,13 +3979,13 @@ function info() {
       L('常住人口', 'Resident population')), link('https://en.wikipedia.org/wiki/List_of_London_boroughs', L('区域面积', 'Areas')), link(
       'https://tfl.gov.uk/corporate/terms-and-conditions/transport-data-service', 'Powered by TfL Open Data')
   ].join(' · ');
-  openDialog(L('数据来源', 'Sources') + ' · v1.0', '<section><h3>' + L('伦敦街道记录', 'Street reports') + ' · ' + dateSpan(streetMin, streetMax) + '</h3><p>' +
+  openDialog(L('数据来源', 'Sources') + ' · v1.1', '<section><h3>' + L('伦敦街道记录', 'Street reports') + ' · ' + dateSpan(streetMin, streetMax) + '</h3><p>' +
     data + ' · ' + L('伦敦大都会与伦敦金融城两支警队共 ' + count + ' 条记录，含反社会行为。记录地点经过匿名处理。人流量也会影响记录数，不能把它换算成个人遇险概率。',
       'Metropolitan and City of London police. ' + count +
       ' records including antisocial behaviour, with anonymised locations. Counts reflect footfall as well as reported incidents. They do not measure individual risk.'
       ) + '</p><p>' + L('抢劫包括个人和商户。刑事犯罪合计 13 类。车站、公园和场馆统计以标记为中心，包含周边街道。',
       'Robbery includes individuals and businesses. All recorded crime covers 13 categories. Counts around stations, parks and gyms include surrounding streets.'
-      ) + '</p></section><section>' +
+      ) + '</p>' + btn(L('如何看这张地图','How to read the map'),'howTo','fullAction secondaryFind') + '</section><section>' +
     block(L('图表与口径', 'Reading the charts'), L(
       '可点选或拖动月份预览街道记录分布，也可逐月播放。预览时选点按当月统计。拖动半径尺或圆边手柄可同步调整两地范围。点位经过匿名处理，圆边附近的数字只供参考。两地横条以零为起点，共用两地 1 公里内较大的记录数作为上限。1 公里已含 500 米范围。两地圈选重叠时，共同记录会分别计入 A 和 B。环形图按全部刑事犯罪计算，反社会行为另计。同比采用去年相同月份、范围和类别。',
       'Tap, scrub or play street months to preview the map. Selecting a point uses the previewed month. Drag the radius control or a circle handle to change both places together. Locations are approximate. The bars share one scale from zero to the largest 1 km count. The 1 km count includes the inner 500 m. Reports in overlapping circles count towards both places. The ring shows the crime mix excluding antisocial behaviour. YoY compares the same months, radius and category one year earlier.'
@@ -3838,8 +4006,8 @@ function info() {
       '攀岩馆使用品牌官网图标或本图绘制的标记，便于辨认。公园插画为示意，圆点是统计中心。斯特拉特福插画以伦敦体育场为中心。标识不代表合作或背书。',
       'Gym icons come from operator websites or are map symbols. Park illustrations are decorative. Counts use the reference dot. Stratford uses London Stadium. No affiliation or endorsement is implied.')) +
     block(L('联网与隐私', 'Connections and privacy'), L(
-      '本机保存语言和收藏。底图通过 OpenFreeMap 加载。联网查找会向 Photon 或 Postcodes.io 发送查询内容。路线查询向伦敦交通局发送起终点坐标。打开 Google 地图会发送相应位置。GitHub Pages 会记录访问 IP。',
-      'Language and saved places stay in this browser. OpenFreeMap serves the basemap. Online searches send the query to Photon or Postcodes.io. Route searches send start and destination coordinates to TfL. Google Maps receives locations when opened. GitHub Pages logs visitor IP addresses.'
+      '仅在点「使用我的位置」后请求定位，定位点不会自动收藏。本机保存语言和收藏。OpenFreeMap 会收到当前区域的底图请求。联网查找会向 Photon 或 Postcodes.io 发送查询内容。路线查询向伦敦交通局发送起终点坐标。打开 Google 地图会发送相应位置。GitHub Pages 会记录访问 IP。',
+      'Location is requested only when you choose Use my location. Saving a pin is optional. Language and saved places stay in this browser. OpenFreeMap receives tile requests for the visible area. Online searches send the query to Photon or Postcodes.io. Route searches send start and destination coordinates to TfL. Google Maps receives locations when opened. GitHub Pages logs visitor IP addresses.'
       )) +
     block(L('来源及许可', 'Attribution'), sources +
       '<br>Contains public sector information licensed under the Open Government Licence v3.0. Contains National Statistics and Ordnance Survey data © Crown copyright and database right 2015, 2025. Royal Mail data © Royal Mail copyright and database right 2025.'
@@ -4210,18 +4378,26 @@ function results(q, list, lookup = true, note = '') {
   };
   if (note) caption(note);
   for (let p of list) append(ptName(p), (p.n==='Piccadilly Circus'&&p.kind==='landmark'?L('广场喷泉','Square · fountain'):labelType(p.kind)) + (isSaved(p) ? ' ★' : ''), () => chooseResult(p));
-  if (lookup && q) append(L('联网查找', 'Search online'), q, () => ext(q), 'lookup');
+  if (lookup && q) append(unitPC(q)?L('联网查邮编','Look up postcode'):L('联网查找', 'Search online'), q, () => ext(q), 'lookup');
   if (editEnd >= 0) append(L('取消选择', 'Cancel'), '', () => dismissSearch(), 'lookup');
   if (!box.children.length && q) caption(L('没有匹配的伦敦地点', 'No London results'));
-  $('q').setAttribute?.('aria-expanded', String(searchRows.length > 0))
+  $('q').setAttribute?.('aria-expanded', String(box.childElementCount > 0))
 }
 
+function stationMatch(q, ranked) {
+  return !draft && editEnd<0 && tab!=='routes' && !/(?:\bstation|\btube|站)$/i.test(q)
+    && ranked[0]?.rank===0 && ranked[0].p.kind==='station' && ranked[1]?.rank!==0
+}
 function localSearch() {
   let q = $('q').value.trim();
   ++searchID;
   if (!q) {
     const list = draft ? [] : saved.slice(0, 6);
     if (!list.length) {
+      if(!draft && editEnd<0 && tab!=='routes' && document.activeElement===$('q')){
+        results('', [], false, L('查住处附近，试试完整邮编（如 WC1B 3DG），或直接点地图。','For your neighbourhood, enter a full postcode such as WC1B 3DG or tap the map.'));
+        return []
+      }
       dismissSearch(true);
       return []
     }
@@ -4232,6 +4408,7 @@ function localSearch() {
     list = ranked.map(x => x.p);
   let note = outward(q) ? L('地区邮编 · 选地点或输入完整邮编', 'Postcode district · pick a place or enter a full postcode') : ranked.filter(v => !
     v.rank).length > 1 ? L('同名地点，请选择', 'Choose the location type') : '';
+  if(stationMatch(q,ranked))note=L('匹配到同名车站。查住处附近，可输入完整邮编或点地图。','This is a station. For your own street, enter a full postcode or tap the map.');
   results(q, list, true, note);
   return list
 }
@@ -4252,12 +4429,13 @@ function lookupResults(q, features) {
     const name = String(prop.name || prop.street || '').trim();
     if (!name) continue;
     const n = [...new Set([name, prop.street, prop.postcode].filter(Boolean))].join(' · ').slice(0,200);
-    const p = {n, x, y, kind:'place'};
+    const area=['suburb','neighbourhood','quarter','village','town','locality'].includes(prop.osm_value);
+    const p = {n, x, y, kind:area?'area':'place'};
     if (!coverage(p).inside) continue;
     const term = placeTerm(name);
     const rank = term === key ? 0 : term.startsWith(key) ? 1 : term.includes(key) ? 2 : 3;
-    if (rank === 0 && local.some(l => dist(p,l) < 250)) continue;
-    if (rows.some(row => row.term === term && dist(row.p, p) < 180)) continue;
+    if (rank === 0 && local.some(l => (!area||l.kind==='area') && dist(p,l) < 250)) continue;
+    if (rows.some(row => row.term === term && row.p.kind===p.kind && dist(row.p, p) < 180)) continue;
     rows.push({p, term, rank})
   }
   return [...local, ...rows.sort((a,b) => a.rank - b.rank).map(row => row.p)].slice(0,10)
@@ -4296,13 +4474,14 @@ function submitQuery() {
   if (unitPC(q)) return ext(q);
   let ranked = matches(q, editEnd >= 0 || tab === 'routes');
   if (!ranked.length && !outward(q)) return ext(q);
+  if (stationMatch(q,ranked)) return localSearch();
   if (ranked.length && !outward(q) && ranked[0].rank === 0 && ranked[1]?.rank !== 0 && !(ranked[0].p.kind === 'station' && ranked
       .some(v => v.p.kind === 'gym'))) return chooseResult(ranked[0].p);
   localSearch()
 }
-$('q').oninput = localSearch;
+$('q').oninput = () => { cancelGeo();localSearch() };
 $('q').onfocus = () => {
-  localSearch();
+  cancelGeo();localSearch();
   $('q').select?.()
 };
 $('q').onkeydown = e => {
@@ -4331,7 +4510,7 @@ $('go').onclick = submitQuery;
 function inputHint() {
   let mobile = typeof window !== 'undefined' && window.innerWidth < 761;
   $('q').placeholder = draft ? promptPair() : editEnd === 0 ? L('搜索出发地', 'Find origin') : editEnd === 1 ? L('搜索目的地',
-    'Find destination') : mobile ? L('地点或邮编', window.innerWidth < 380 ? 'Search' : 'Place or postcode') : L('地点、邮编、攀岩馆、公园',
+    'Find destination') : mobile ? L(window.innerWidth < 355 ? '地点或邮编' : '搜地点或完整邮编',window.innerWidth < 355 ? 'Search' : 'Place or postcode') : L('地点、邮编、攀岩馆、公园',
     'Place or postcode')
 }
 
@@ -4342,13 +4521,17 @@ let dock = 1,
 const compact = () => typeof window !== 'undefined' && window.matchMedia('(max-width:760px)').matches;
 
 function snap(n) {
+  if(compact() && n!==2 && activeFrame())leaveMonth();
   dock = n;
   let sheet = $('aside');
+  sheet.dataset.view=tab;
+  sheet.classList.toggle('startView',tab==='map'&&!st.choro&&st.area<0);
   sheet.classList.toggle('readingPlace', tab === 'detail' && !marked);
   sheet.classList.toggle('readingPair', tab === 'detail' && !!marked);
   sheet.classList.toggle('collapsed', n === 0);
   sheet.classList.toggle('tall', n === 2);
   sheet.style.height = '';
+  if(n===1 && sheet.classList.contains('startView'))$('content').scrollTop=0;
   $('mobile').textContent = n === 0 ? L('展开', 'Show') : L('收起', 'Hide');
   $('handle').setAttribute?.('aria-expanded', String(n > 0));
   if (compact()) resize()
@@ -4376,19 +4559,14 @@ grip.onpointermove = e => {
   let d = dragHandle.y - e.clientY;
   if (!suppressClick && Math.abs(d) < 5) return;
   suppressClick = true;
-  $('aside').style.height = Math.min(dragHandle.large * .79, Math.max(63, dragHandle.h + d)) + 'px'
+  $('aside').style.height = Math.min(dragHandle.large * .79, Math.max(42, dragHandle.h + d)) + 'px'
 };
 grip.onpointerup = e => {
   if (!dragHandle) return;
-  let {
-    y,
-    h,
-    large
-  } = dragHandle;
+  const delta=dragHandle.y-e.clientY;
   dragHandle = null;
   if (suppressClick) {
-    let frac = (h + y - e.clientY) / large;
-    snap(frac < .25 ? 0 : frac < .61 ? 1 : 2);
+    snap(Math.abs(delta)<26 ? dock : Math.max(0,Math.min(2,dock+Math.sign(delta))));
     setTimeout(() => {
       suppressClick = false
     }, 240)
@@ -4401,6 +4579,9 @@ grip.onpointercancel = () => {
 grip.onclick = () => {
   if (!suppressClick) snap(dock === 1 ? 2 : 1)
 };
+$('content').addEventListener('pointerdown',e=>{
+  if(e.isPrimary && e.target.closest('.areaWelcome,.detailtitle') && !e.target.closest('button,.edition,a,select,input') && compact())grip.onpointerdown(e)
+});
 let beforeDirectory = null;
 
 function navTo(t) {
@@ -4437,6 +4618,7 @@ function navTo(t) {
 }
 
 function reset() {
+  savedBrowse=false;cancelGeo();
   journey=null;
   gymFilter='';royalOnly=false;
   stopFlight();leaveLens(false);
@@ -4493,7 +4675,8 @@ function boroughSet(i) {
 function baseSelect() {
   openDialog(L('底图样式', 'Basemap'), '<section>' + L(['浅色街道 · Positron', '街道与绿地 · Liberty', '离线简图 · 行政区与轨道线'], [
     'Light streets · Positron', 'Streets & parks · Liberty', 'Offline · boundaries & rail'
-  ]).map((n, i) => btn(n, 'style' + i, 'listrow ' + (i === st.base ? 'active' : ''))).join('') + '</section>')
+  ]).map((n, i) => btn(n, 'style' + i, 'listrow ' + (i === st.base ? 'active' : ''))).join('') +
+    (compact()?btn(artwork?L('隐藏地标插画','Hide landmark illustrations'):L('显示地标插画','Show landmark illustrations'),'hidePrints','listrow'):'') + '</section>')
 }
 
 function refresh() {
@@ -4505,6 +4688,7 @@ document.addEventListener('click', e => {
   let b = e.target.closest('button'),
     a = b?.dataset.a;
   if (e.target.closest('.search')) return;
+  if(mobileAction(a))return;
   if (flight && b)stopFlight();
   if (lens && b && (b.dataset.tab||['home','brand','language'].includes(b.id)||['reset','beginpair'].includes(a))) leaveLens();
   if (b?.id === 'brand') {
@@ -4520,6 +4704,8 @@ document.addEventListener('click', e => {
   if (b?.id !== 'language' && e.target !== cv && !['zin', 'zout', 'center', 'mobile', 'handle', 'saved'].includes(b?.id) && !a
     ?.startsWith('favgo')) dismissSearch();
   if (b?.dataset.tab) {
+    if($('more').open)$('more').close();
+    $('q').blur();
     if (b.dataset.tab === 'routes' && tab === 'routes') {
       togglePanel(false);
       return
@@ -4572,14 +4758,11 @@ document.addEventListener('click', e => {
     frameDirectory();
     return
   }
-  if (a.startsWith('favgo')) {
-    let p = saved[i];
-    $('q').value = ptName(p);
-    return selectPlace(p)
-  }
+  if (a.startsWith('favgo')) return goSaved(i);
   if (a.startsWith('favremove')) {
+    if(!saved[i])return;
     modifySaved(saved[i]);
-    return saveList()
+    return londonCollection()
   }
   if (a.startsWith('endpoint')) return routePicker(i);
   if (a === 'parkfit'||a==='royalParks') {
@@ -4698,11 +4881,16 @@ $('content').addEventListener('pointerover', e => {
 $('about').onclick = info;
 $('base').onclick = baseSelect;
 $('language').onclick = toggleLang;
-$('saved').onclick = saveList;
+$('saved').onclick = () => {dismissSearch(true);$('q').blur();londonCollection()};
+$('discover').onclick = () => {dismissSearch();$('q').blur();discoverPlaces()};
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('[data-a="locateNow"]'))cancelGeo()},true);
+document.addEventListener('keydown',cancelGeo);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelGeo()});
 if (typeof window !== 'undefined') window.addEventListener('resize', () => {
   arrangeNav();
   inputHint();
-  if (!compact() && dock !== 1) snap(1)
+  if (!compact() && dock !== 1) snap(1);
+  drawContext()
 });
 let flipStart;
 $('content').addEventListener('pointerdown',e=>{

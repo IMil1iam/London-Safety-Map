@@ -69,7 +69,7 @@ The Thames notes refer to [the Shard](https://www.the-shard.com/viewing-gallery)
 
 The gym directory uses 17 operator or venue groups. [London Climbing Centres](https://londonclimbingcentres.co.uk/our-centres/) lists eight London sites. [Climbing Co Fulham](https://www.citybouldering.co.uk/locations/climbing-co-fulham) keeps its own venue name within the City Bouldering group. [Westway](https://www.everyoneactive.com/westway-climbing/) has an original W symbol for this map. The crown filter covers seven of the [Royal Parks](https://www.royalparks.org.uk/visit/parks) in the 42-entry directory. Bushy Park is outside this catalogue. The park symbols are original illustrations and motifs.
 
-The following website icons and logos were taken from the respective public operator sites for identification in the local preview. The icon files are embedded for offline display. They are third-party materials outside the project MIT licence. Their use does not imply endorsement or a relationship with any operator. Review the relevant permissions before redistributing the marks.
+The following website icons and logos were taken from the respective public operator sites to identify climbing gyms on the map. The icon files are embedded for offline display. They are third-party materials outside the project MIT licence. Their use does not imply endorsement or a relationship with any operator. Review the relevant permissions before redistributing the marks.
 
 - [London Climbing Centres](https://londonclimbingcentres.co.uk/app/uploads/Add-a-heading-300x300.png)
 - [City Bouldering](https://cdn.prod.website-files.com/63a026cf49f5b171d260017d/63b44d92b616c337e06ff6bc_CB%20webclip.png)

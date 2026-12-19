@@ -4,10 +4,10 @@
 
 Explore the recent geography of recorded crime in Greater London. Search for a destination or tap the map, then compare two places using the same time period, category and distances. Available in English and Simplified Chinese.
 
-**Version 0.9.7-preview · 19 December 2026**  
+**Version 1.0 · 19 December 2026**  
 Street records cover November 2023 to October 2026. The separate borough series covers December 2024 to November 2026.
 
-Open the included **index.html** to review this local preview. The public link above opens the deployed version. This preview uses the same police records as v0.9.2.
+Open the public map above or use the included **index.html**. Version 1.0 uses the same police records as v0.9.7.
 
 ## What this release includes
 
@@ -29,6 +29,7 @@ The **Gyms** menu filters the 32 entries by brand. Choose **LCC** for the eight 
 | 0.9.5 | Illustrated map, landmark navigation and a movable 500 m lens |
 | 0.9.6 | Eight more illustrations, a landmark gallery, gym brand filters and park symbols |
 | 0.9.7 | Eight more illustrations, two tours, five new map references and shared counts between neighbouring stops |
+| 1.0 | Public release of the 0.9.7 map with updated English and Chinese source headings |
 
 The latest 1, 3, 6 and 12 month presets now follow each source's own calendar. When switching sources, manually selected dates stay fixed if both sources cover them. Otherwise the map moves the range into the available months, preserves its length where possible and displays the new dates. The source cutoff appears next to the period control.
 
@@ -87,7 +88,7 @@ Counts, comparison, place directories and a simplified map can work from the dow
 
 ## 中文使用
 
-本地预览请打开同目录的 **index.html**。切换数据源时，近期快捷时段会跟随各自的最新月份。手动选定的起止月在两边都可用时保持不变。时间范围超出数据覆盖时，界面会提示调整后的月份。此次预览沿用 v0.9.2 的警方数据。
+在本机打开同目录的 **index.html** 即可使用。切换数据源时，近期快捷时段会跟随各自的最新月份。手动选定的起止月在两边都可用时保持不变。时间范围超出数据覆盖时，界面会提示调整后的月份。v1.0 沿用 v0.9.7 的警方数据。
 
 点「攀岩馆」后可按品牌筛选。选择 LCC 可查看 8 家场馆。点「公园」里的皇冠可筛出当前目录收录的 7 座皇家公园，再点一次恢复全部 42 座。点地图上的数字可放大查看相邻地点。筛选仅影响当前目录和地图标记，搜索仍能找到其他地点。
 

@@ -3811,7 +3811,7 @@ function info() {
       L('常住人口', 'Resident population')), link('https://en.wikipedia.org/wiki/List_of_London_boroughs', L('区域面积', 'Areas')), link(
       'https://tfl.gov.uk/corporate/terms-and-conditions/transport-data-service', 'Powered by TfL Open Data')
   ].join(' · ');
-  openDialog(L('数据来源', 'Sources') + ' · v0.9.7-preview', '<section><h3>' + L('伦敦街道记录', 'Street reports') + ' · ' + dateSpan(streetMin, streetMax) + '</h3><p>' +
+  openDialog(L('数据来源', 'Sources') + ' · v1.0', '<section><h3>' + L('伦敦街道记录', 'Street reports') + ' · ' + dateSpan(streetMin, streetMax) + '</h3><p>' +
     data + ' · ' + L('伦敦大都会与伦敦金融城两支警队共 ' + count + ' 条记录，含反社会行为。记录地点经过匿名处理。人流量也会影响记录数，不能把它换算成个人遇险概率。',
       'Metropolitan and City of London police. ' + count +
       ' records including antisocial behaviour, with anonymised locations. Counts reflect footfall as well as reported incidents. They do not measure individual risk.'

@@ -4996,13 +4996,148 @@ header #saved.has svg,#app>nav #saved.has svg {fill:#ffcc6b}
   .shelfRow {gap:10px}
   #content .around #nearRead {font-size:14px}
 }
-@media(max-width:760px) and (max-height:480px) {
+@media(max-width:479px) and (max-height:480px) {
   #app #aside.startView:not(.tall):not(.collapsed),#app #aside.startView:lang(en):not(.tall):not(.collapsed) {height:130px;max-height:53%}
   .areaWelcome .welcomeLine>span {display:none}
   #content .areaWelcome .welcomeLine {height:23px}
   #content .areaWelcome h2 {font-size:19px}
   #content .areaWelcome p {margin:4px 0 6px}
   .areaActions button {min-height:35px}
+}
+
+/* In landscape the buttons and legend must fit even with browser chrome. */
+@media (orientation:landscape) and (min-width:480px) and (max-height:550px) {
+  #app {
+    padding-inline:env(safe-area-inset-left) env(safe-area-inset-right);
+    background:var(--paper);
+  }
+  #map .ctrl {top:8px;right:8px;padding:0;flex-direction:column}
+  #app #map .ctrl button {width:38px;height:clamp(32px,10dvh,39px);min-height:32px}
+  #app #map:not(.lensOn) #base,
+  #app #map #artToggle {
+    left:calc(2 * var(--map-x) - 100% + 9px);
+    right:auto;
+    top:8px;
+    height:39px;
+    min-height:39px;
+    width:39px;
+    min-width:39px;
+    padding:6px;
+    border-radius:12px;
+  }
+  #app #map:not(.lensOn) #base {display:inline-flex}
+  #app #map #artToggle {top:54px}
+  #map #base span,#map #artToggle span {display:none}
+  #app #map.citymap:not(.lensOn) #exploreCentre {
+    top:8px;display:inline-flex;gap:6px;min-height:39px;padding:6px 12px;font-size:12px;
+  }
+  #map:not(.lensOn) #legend {
+    display:block;bottom:22px;padding:6px 9px;
+    width:178px;border-radius:10px;font-size:11px;
+  }
+  #map #legend b {font-size:12px}
+  #map #legend small,#map #legend .row.muted {font-size:10px}
+  #map #legend .row.muted {display:flex}
+  #map #legend .ramp {margin:4px 0 3px}
+  #map #legend .keys {margin-top:4px;gap:8px;font-size:10px}
+  #map #legend .keys:empty {display:none}
+  #map #legend .muted:not(.row) {display:block;font-size:10.5px}
+  #map .credit {line-height:13px;font-size:9px}
+  #map #mapNotice:not([hidden]) {
+    left:var(--map-x);right:auto;transform:translateX(-50%);top:6px;bottom:auto;
+    width:max-content;max-width:calc(200% - 2 * var(--map-x) - 106px);padding:4px 6px;font-size:11px;
+  }
+  #app #map.citymap:has(#mapNotice:not([hidden])) #exploreCentre {top:80px}
+  #app #map #tourStrip:not([hidden]) {
+    width:min(475px,calc(200% - 2 * var(--map-x) - 106px));top:8px;
+    padding:3px 3px 2px;border-radius:10px;
+  }
+  #map #tourStrip.shortTrail:not([hidden]) {max-width:212px}
+  #map:has(#mapNotice:not([hidden])) #tourStrip {display:none}
+  #tourStrip .stripMeta,#stops .stopAmount {display:none}
+  #stops .stopItem {gap:3px;padding:1px 0 4px}
+  #stops .stopItem svg {height:29px}
+  #stops .stopDot {width:7px;height:7px;border-width:1.4px}
+  #stops::before {bottom:7px;height:1px}
+  #lensHead {top:7px;font-size:12px;padding:3px 4px 3px 12px;gap:6px}
+  #lensFoot {bottom:21px;padding:5px 7px 5px 12px;gap:9px}
+  #lensFoot strong {font-size:15px}
+  #lensFoot small {font-size:10.5px}
+  #lensPick {min-height:37px;font-size:13px}
+}
+@media (min-width:761px) and (max-height:550px) {
+  #app {padding-bottom:env(safe-area-inset-bottom)}
+  header {height:54px;gap:8px;padding-inline:12px}
+  header nav button {gap:3px;padding-block:0}
+  header .search #q {height:40px;font-size:16px}
+  aside#aside {top:9px;left:9px;width:clamp(286px,36vw,326px);max-height:calc(100% - 18px)}
+  #map:not(.lensOn) #legend {right:9px}
+  #map.shallow:not(.lensOn) #legend {right:55px}
+  #map .scale {left:calc(2 * var(--map-x) - 100% + 10px);bottom:23px}
+  #map.shallow .scale {display:none}
+}
+/* Place the compact panel beside the map. Its controls stay scrollable, independently of the map. */
+@media (min-width:480px) and (max-width:760px) and (orientation:landscape) and (max-height:550px) {
+  header {height:48px;padding-block:3px}
+  #results {top:46px;left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right))}
+  #app>nav {padding:0 5px env(safe-area-inset-bottom)}
+  #app>nav button,#app>nav #saved {min-height:44px;flex-direction:row;gap:6px;padding:0}
+  #app>nav button svg {width:19px;height:19px}
+  #app main {flex-direction:row}
+  #map {container-type:inline-size}
+  #app main #aside {
+    width:min(46%,clamp(250px,42vw,304px));
+    height:100% !important;max-height:100%;
+    border:0;border-right:1px solid #c2cecf;border-radius:0;overflow:hidden;
+    box-shadow:2px 0 8px #192b4510;
+  }
+  #app main #aside #content {flex:1;min-width:0;min-height:0;overscroll-behavior:contain}
+  #app main #aside #handle {
+    order:1;cursor:pointer;touch-action:manipulation;height:38px;min-height:38px;
+    flex-direction:row;gap:8px;border-radius:0;border-top:1px solid #ccd7da;
+    font-size:12px;line-height:1.2;color:#34546c;background:#f2f4ef;
+  }
+  #app main #aside #handle i {width:8px;height:8px;border:solid currentColor;border-width:0 0 2px 2px;background:none;transform:rotate(45deg);border-radius:0}
+  #app #aside:not(.collapsed) #handleLabel {display:inline}
+  #app main #aside.collapsed {width:40px}
+  #app main #aside.collapsed #handle {height:100%;border:0}
+  #app main #aside.collapsed #handle i {transform:rotate(225deg)}
+  #app main #aside.collapsed #handleLabel {display:none}
+  #app #aside.startView:not(.tall):not(.collapsed) #content {display:flex;flex-direction:column}
+  #app #aside.startView:not(.tall) .areaWelcome {margin:auto 0;padding:12px 15px}
+  #content .areaWelcome .welcomeLine {height:31px}
+  #content .areaWelcome h2 {font-size:20px}
+  #content .areaWelcome p {font-size:12.5px;margin:7px 0 12px;line-height:1.5}
+  .areaWelcome .welcomeLine>span {display:none}
+  .areaWelcome .welcomeLine,.areaWelcome>p,#content .detailtitle>h2,#content .detailtitle>p {touch-action:pan-y}
+  .areaActions {grid-template-columns:1fr;gap:8px}
+  .areaActions button {min-height:40px;padding:6px}
+  #app #aside #content .first,#content section {padding-inline:12px}
+  #aside.isOverview #content .capitalPrint {width:65px}
+  #aside.isOverview .summaryLine>div {max-width:none}
+  #aside.isOverview #content .summaryLine .num {font-size:22px}
+  #content .homecompare :is(.browseBook,.startpair) {white-space:normal;gap:4px}
+  #content .around .compareline {flex-wrap:wrap}
+  #content .homecompare .browseBook small {display:none}
+  #content .detailtitle:has(.edition) .edFlip {position:static;transform:none;justify-content:flex-start;margin-top:4px}
+  #content .detailtitle .edText {min-width:0}
+  #content .detailtitle .edText h2 {overflow-wrap:anywhere}
+  #content .detailtitle .topline {flex-wrap:wrap}
+  #app #map:not(.lensOn) #legend {left:8px;right:auto;bottom:22px;max-width:calc(100% - 62px)}
+  #map .scale {display:none}
+  #map .credit {font-size:8px;padding-inline:3px}
+  @container (max-width:315px) {
+    #app #map:not(.lensOn) #legend {bottom:35px}
+    #lensFoot {bottom:35px;min-width:0;width:calc(100% - 12px)}
+    #lensHead {max-width:calc(100% - 12px);font-size:11px}
+  }
+}
+@media (min-width:480px) and (max-width:760px) and (orientation:landscape) and (max-height:345px) {
+  #app #aside.startView:not(.tall) .areaWelcome {padding:6px 10px}
+  #content .areaWelcome h2 {font-size:17px}
+  #content .areaWelcome p {margin:3px 0 7px;font-size:12px}
+  .areaActions {gap:5px}
+  .areaActions button {min-height:36px}
 }
 </style></head>
 <body><div id="app"><header>
@@ -5502,7 +5637,14 @@ function drawContext(){
     else b.removeAttribute('aria-current')
   }
   $('aside').classList.toggle('startView',tab==='map'&&!st.choro&&st.area<0);
-  $('handleLabel').textContent=tab==='detail'&&!marked?kindName(selected):tab==='map'?metric()+' · '+rangeLabel():
+  labelPanel()
+}
+function labelPanel(){
+  const side=sidePanel();
+  const name=side?(dock===0?L('展开面板','Show panel'):dock===2&&$('aside').classList.contains('startView')?L('返回','Back'):L('收起面板','Hide panel')):L('调整面板高度','Resize panel');
+  $('handle').setAttribute('aria-label',name);
+  $('handle').title=name;
+  $('handleLabel').textContent=side?name:tab==='detail'&&!marked?kindName(selected):tab==='map'?metric()+' · '+rangeLabel():
     tab==='routes'?L('路线','Routes'):tab==='places'?L('攀岩馆','Climbing gyms'):tab==='parks'?L('公园','Parks'):L('地点对比','Compare places');
 }
 function miniHome(){
@@ -7480,6 +7622,9 @@ function artLayer() {
   const mobile=compact(), span=w-2*atlasOffset(), scale=Math.min(1.1,Math.max(.58,Math.min(span/900,h/650))) * Math.max(.73,Math.min(1.16,2**((z-atlasZoom())*.27)));
   const margin=mobile?3:2*atlasOffset()+9;
   const reserved=mobile?44:65;
+  const low=shortLandscape.matches;
+  // Leave extra room for the wrapped attribution line on narrow landscape maps.
+  const legendClearance=low&&mobile ? (w<=315?98:84) : mobile&&h<310 ? 78 : 105;
   const candidates=mobile ? [7,2,3,8,9,11,10,12,13,5,4,1,6,0,14,15] : [7,2,12,13,8,9,11,10,4,5,3,1,6,0,14,15];
   // Only the library joins the initial city-wide view. Introduce the
   // closer neighbours when there is enough geographic separation.
@@ -7507,9 +7652,12 @@ function artLayer() {
         const top=by-ht, right=cx+tw/2, left=cx-tw/2;
         if (top<5 || by>h-25 || left<margin-1 || right>w-4) continue;
         if (top< (mobile?149:244) && right>w-reserved || top< (mobile?45:65) && left< w/2+atlasOffset()+(mobile?65:106) && right>w/2+atlasOffset()-(mobile?65:106)) continue;
-        if (mobile && top<86 && left<45 || !mobile && top<68 && right>w-202) continue;
+        if (low) {
+          if (top<(mobile?51:98) && left<margin+51 || !mobile && by>h-52 && left<margin+107) continue;
+          if (!mobile && h<302 && by>h-128 && right>w-242) continue
+        } else if (mobile && top<86 && left<45 || !mobile && top<68 && right>w-202) continue;
         if(!$('mapNotice').hidden && top<124 && right>w/2+atlasOffset()-134 && left<w/2+atlasOffset()+134)continue;
-        if (by>h-(mobile && h<310?78:105) && left< (mobile?179:margin+10) || by>h-83 && right>w-75) continue;
+        if (by>h-legendClearance && left< (mobile?(low?192:179):margin+10) || by>h-83 && right>w-75) continue;
         if (by>h-146 && !mobile && right>w-265) continue;
         if (painted.some(k=>!(k.right+4<left || k.left-4>right || k.bottom+4<top || k.top-4>by))) continue;
         if (painted.some(k=>k.x>left-4 && k.x<right+4 && k.y>top-5 && k.y<by+4))continue;
@@ -9005,7 +9153,7 @@ function info() {
       L('常住人口', 'Resident population')), link('https://en.wikipedia.org/wiki/List_of_London_boroughs', L('区域面积', 'Areas')), link(
       'https://tfl.gov.uk/corporate/terms-and-conditions/transport-data-service', 'Powered by TfL Open Data')
   ].join(' · ');
-  openDialog(L('数据来源', 'Sources') + ' · v1.1', '<section><h3>' + L('伦敦街道记录', 'Street reports') + ' · ' + dateSpan(streetMin, streetMax) + '</h3><p>' +
+  openDialog(L('数据来源', 'Sources') + ' · v1.1.1', '<section><h3>' + L('伦敦街道记录', 'Street reports') + ' · ' + dateSpan(streetMin, streetMax) + '</h3><p>' +
     data + ' · ' + L('伦敦大都会与伦敦金融城两支警队共 ' + count + ' 条记录，含反社会行为。记录地点经过匿名处理。人流量也会影响记录数，不能把它换算成个人遇险概率。',
       'Metropolitan and City of London police. ' + count +
       ' records including antisocial behaviour, with anonymised locations. Counts reflect footfall as well as reported incidents. They do not measure individual risk.'
@@ -9546,6 +9694,8 @@ let dock = 1,
   suppressClick = false;
 const compact = () => typeof window !== 'undefined' && window.matchMedia('(max-width:760px)').matches;
 
+const shortLandscape = typeof window!=='undefined' && window.matchMedia('(orientation:landscape) and (min-width:480px) and (max-height:550px)');
+const sidePanel = () => compact() && shortLandscape.matches;
 function snap(n) {
   if(compact() && n!==2 && activeFrame())leaveMonth();
   dock = n;
@@ -9560,6 +9710,7 @@ function snap(n) {
   if(n===1 && sheet.classList.contains('startView'))$('content').scrollTop=0;
   $('mobile').textContent = n === 0 ? L('展开', 'Show') : L('收起', 'Hide');
   $('handle').setAttribute?.('aria-expanded', String(n > 0));
+  labelPanel();
   if (compact()) resize()
 }
 
@@ -9569,7 +9720,7 @@ function togglePanel(c) {
 $('mobile').onclick = () => snap(dock === 0 ? 1 : 0);
 const grip = $('handle');
 grip.onpointerdown = e => {
-  if (e.button !== 0 || !compact()) return;
+  if (e.button !== 0 || !compact() || sidePanel()) return;
   if (lens)leaveLens();
   grip.setPointerCapture(e.pointerId);
   let h = $('aside').getBoundingClientRect().height;
@@ -9603,7 +9754,13 @@ grip.onpointercancel = () => {
   snap(dock)
 };
 grip.onclick = () => {
-  if (!suppressClick) snap(dock === 1 ? 2 : 1)
+  if(suppressClick)return;
+  if(sidePanel()) {
+    const back=dock===2 && $('aside').classList.contains('startView');
+    snap(dock===0||back ? 1 : 0);
+    return
+  }
+  snap(dock === 1 ? 2 : 1)
 };
 $('content').addEventListener('pointerdown',e=>{
   if(e.isPrimary && e.target.closest('.areaWelcome,.detailtitle') && !e.target.closest('button,.edition,a,select,input') && compact())grip.onpointerdown(e)

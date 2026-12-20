@@ -476,7 +476,14 @@ function drawContext(){
     else b.removeAttribute('aria-current')
   }
   $('aside').classList.toggle('startView',tab==='map'&&!st.choro&&st.area<0);
-  $('handleLabel').textContent=tab==='detail'&&!marked?kindName(selected):tab==='map'?metric()+' · '+rangeLabel():
+  labelPanel()
+}
+function labelPanel(){
+  const side=sidePanel();
+  const name=side?(dock===0?L('展开面板','Show panel'):dock===2&&$('aside').classList.contains('startView')?L('返回','Back'):L('收起面板','Hide panel')):L('调整面板高度','Resize panel');
+  $('handle').setAttribute('aria-label',name);
+  $('handle').title=name;
+  $('handleLabel').textContent=side?name:tab==='detail'&&!marked?kindName(selected):tab==='map'?metric()+' · '+rangeLabel():
     tab==='routes'?L('路线','Routes'):tab==='places'?L('攀岩馆','Climbing gyms'):tab==='parks'?L('公园','Parks'):L('地点对比','Compare places');
 }
 function miniHome(){
@@ -2454,6 +2461,9 @@ function artLayer() {
   const mobile=compact(), span=w-2*atlasOffset(), scale=Math.min(1.1,Math.max(.58,Math.min(span/900,h/650))) * Math.max(.73,Math.min(1.16,2**((z-atlasZoom())*.27)));
   const margin=mobile?3:2*atlasOffset()+9;
   const reserved=mobile?44:65;
+  const low=shortLandscape.matches;
+  // Leave extra room for the wrapped attribution line on narrow landscape maps.
+  const legendClearance=low&&mobile ? (w<=315?98:84) : mobile&&h<310 ? 78 : 105;
   const candidates=mobile ? [7,2,3,8,9,11,10,12,13,5,4,1,6,0,14,15] : [7,2,12,13,8,9,11,10,4,5,3,1,6,0,14,15];
   // Only the library joins the initial city-wide view. Introduce the
   // closer neighbours when there is enough geographic separation.
@@ -2481,9 +2491,12 @@ function artLayer() {
         const top=by-ht, right=cx+tw/2, left=cx-tw/2;
         if (top<5 || by>h-25 || left<margin-1 || right>w-4) continue;
         if (top< (mobile?149:244) && right>w-reserved || top< (mobile?45:65) && left< w/2+atlasOffset()+(mobile?65:106) && right>w/2+atlasOffset()-(mobile?65:106)) continue;
-        if (mobile && top<86 && left<45 || !mobile && top<68 && right>w-202) continue;
+        if (low) {
+          if (top<(mobile?51:98) && left<margin+51 || !mobile && by>h-52 && left<margin+107) continue;
+          if (!mobile && h<302 && by>h-128 && right>w-242) continue
+        } else if (mobile && top<86 && left<45 || !mobile && top<68 && right>w-202) continue;
         if(!$('mapNotice').hidden && top<124 && right>w/2+atlasOffset()-134 && left<w/2+atlasOffset()+134)continue;
-        if (by>h-(mobile && h<310?78:105) && left< (mobile?179:margin+10) || by>h-83 && right>w-75) continue;
+        if (by>h-legendClearance && left< (mobile?(low?192:179):margin+10) || by>h-83 && right>w-75) continue;
         if (by>h-146 && !mobile && right>w-265) continue;
         if (painted.some(k=>!(k.right+4<left || k.left-4>right || k.bottom+4<top || k.top-4>by))) continue;
         if (painted.some(k=>k.x>left-4 && k.x<right+4 && k.y>top-5 && k.y<by+4))continue;
@@ -3979,7 +3992,7 @@ function info() {
       L('常住人口', 'Resident population')), link('https://en.wikipedia.org/wiki/List_of_London_boroughs', L('区域面积', 'Areas')), link(
       'https://tfl.gov.uk/corporate/terms-and-conditions/transport-data-service', 'Powered by TfL Open Data')
   ].join(' · ');
-  openDialog(L('数据来源', 'Sources') + ' · v1.1', '<section><h3>' + L('伦敦街道记录', 'Street reports') + ' · ' + dateSpan(streetMin, streetMax) + '</h3><p>' +
+  openDialog(L('数据来源', 'Sources') + ' · v1.1.1', '<section><h3>' + L('伦敦街道记录', 'Street reports') + ' · ' + dateSpan(streetMin, streetMax) + '</h3><p>' +
     data + ' · ' + L('伦敦大都会与伦敦金融城两支警队共 ' + count + ' 条记录，含反社会行为。记录地点经过匿名处理。人流量也会影响记录数，不能把它换算成个人遇险概率。',
       'Metropolitan and City of London police. ' + count +
       ' records including antisocial behaviour, with anonymised locations. Counts reflect footfall as well as reported incidents. They do not measure individual risk.'
@@ -4520,6 +4533,8 @@ let dock = 1,
   suppressClick = false;
 const compact = () => typeof window !== 'undefined' && window.matchMedia('(max-width:760px)').matches;
 
+const shortLandscape = typeof window!=='undefined' && window.matchMedia('(orientation:landscape) and (min-width:480px) and (max-height:550px)');
+const sidePanel = () => compact() && shortLandscape.matches;
 function snap(n) {
   if(compact() && n!==2 && activeFrame())leaveMonth();
   dock = n;
@@ -4534,6 +4549,7 @@ function snap(n) {
   if(n===1 && sheet.classList.contains('startView'))$('content').scrollTop=0;
   $('mobile').textContent = n === 0 ? L('展开', 'Show') : L('收起', 'Hide');
   $('handle').setAttribute?.('aria-expanded', String(n > 0));
+  labelPanel();
   if (compact()) resize()
 }
 
@@ -4543,7 +4559,7 @@ function togglePanel(c) {
 $('mobile').onclick = () => snap(dock === 0 ? 1 : 0);
 const grip = $('handle');
 grip.onpointerdown = e => {
-  if (e.button !== 0 || !compact()) return;
+  if (e.button !== 0 || !compact() || sidePanel()) return;
   if (lens)leaveLens();
   grip.setPointerCapture(e.pointerId);
   let h = $('aside').getBoundingClientRect().height;
@@ -4577,7 +4593,13 @@ grip.onpointercancel = () => {
   snap(dock)
 };
 grip.onclick = () => {
-  if (!suppressClick) snap(dock === 1 ? 2 : 1)
+  if(suppressClick)return;
+  if(sidePanel()) {
+    const back=dock===2 && $('aside').classList.contains('startView');
+    snap(dock===0||back ? 1 : 0);
+    return
+  }
+  snap(dock === 1 ? 2 : 1)
 };
 $('content').addEventListener('pointerdown',e=>{
   if(e.isPrimary && e.target.closest('.areaWelcome,.detailtitle') && !e.target.closest('button,.edition,a,select,input') && compact())grip.onpointerdown(e)

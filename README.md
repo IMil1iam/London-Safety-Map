@@ -4,14 +4,14 @@
 
 Explore the recent geography of recorded crime in Greater London. Search for a destination or tap the map, then compare two places using the same time period, category and distances. Available in English and Simplified Chinese.
 
-**Version 1.1 · 19 December 2026**  
+**Version 1.1.1 · 20 December 2026**  
 Street records cover November 2023 to October 2026. The separate borough series covers December 2024 to November 2026.
 
-Open the public map above or use the included **index.html**. Version 1.1 uses the same police records as v1.0.
+Open the public map above or use the included **index.html**. Version 1.1.1 uses the same police records as v1.1.
 
 ## What this release includes
 
-Each download contains the complete map. On mobile, search a full postcode, tap a street or choose **Use my location**. The location button requests one position and does not save it automatically. A station match refers to the area around the station. Tap **Stats & filters** or expand the bottom sheet for the charts. Swipe the handle down to make room for the map. Use **My London** for saved places and comparisons.
+Each download contains the complete map. On mobile, search a full postcode, tap a street or choose **Use my location**. The location button requests one position and does not save it automatically. A station match refers to the area around the station. Tap **Stats & filters** or expand the bottom sheet for the charts. Swipe the handle down to make room for the map. Use **My London** for saved places and comparisons. On small phones in landscape, tap **Hide panel** for a wider map and the arrow at the left edge to reopen it.
 
 Open **Explore → Landmark tours** to browse 24 illustrated locations. Zoom in for the two West End squares. The library at Canada Water is also visible at the opening scale on larger screens when space permits. The gallery always includes all 24 places.
 
@@ -33,6 +33,7 @@ The **Explore → Climbing gyms** menu filters the 32 entries by brand. Choose *
 | 0.9.7 | Eight more illustrations, two tours, five new map references and shared counts between neighbouring stops |
 | 1.0 | Public release of the 0.9.7 map with updated English and Chinese source headings |
 | 1.1 | Mobile search and map controls, optional one-time location, Explore, My London and clearer station results |
+| 1.1.1 | Landscape layout fixes for small phones and separate positions for the map style control and legend |
 
 The latest 1, 3, 6 and 12 month presets now follow each source's own calendar. When switching sources, manually selected dates stay fixed if both sources cover them. Otherwise the map moves the range into the available months, preserves its length where possible and displays the new dates. The source cutoff appears next to the period control.
 
@@ -91,7 +92,7 @@ Counts, comparison, place directories and a simplified map can work from the dow
 
 ## 中文使用
 
-在本机打开同目录的 **index.html** 即可使用。切换数据源时，近期快捷时段会跟随各自的最新月份。手动选定的起止月在两边都可用时保持不变。时间范围超出数据覆盖时，界面会提示调整后的月份。v1.1 沿用 v1.0 的警方数据。手机上可输入完整邮编、点地图或主动选择「使用我的位置」。定位点不会自动收藏。点「统计与筛选」查看图表，通过「探索」找地标、攀岩馆和公园。点星标后可在「我的伦敦」切换和对比常用地点。
+在本机打开同目录的 **index.html** 即可使用。切换数据源时，近期快捷时段会跟随各自的最新月份。手动选定的起止月在两边都可用时保持不变。时间范围超出数据覆盖时，界面会提示调整后的月份。v1.1.1 沿用 v1.1 的警方数据。手机上可输入完整邮编、点地图或主动选择「使用我的位置」。定位点不会自动收藏。点「统计与筛选」查看图表，通过「探索」找地标、攀岩馆和公园。点星标后可在「我的伦敦」切换和对比常用地点。小屏手机横屏时，点「收起面板」可扩大地图，再点左侧箭头即可展开。
 
 在「探索」里点「攀岩馆」后可按品牌筛选。选择 LCC 可查看 8 家场馆。点「公园与花园」里的皇冠可筛出当前目录收录的 7 座皇家公园，再点一次恢复全部 42 座。点地图上的数字可放大查看相邻地点。筛选仅影响当前目录和地图标记，搜索仍能找到其他地点。
 
